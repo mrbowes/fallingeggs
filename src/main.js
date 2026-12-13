@@ -8,6 +8,7 @@ import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { SEASONS, SEASON_ORDER, buildScenery, buildProp, Weather } from './seasons.js';
 import { Coop } from './coop.js';
+import { DIFFS, randomLevel, newSeed, codeFor, parseCode } from './generator.js';
 
 // ---------------- Tunables ----------------
 const G = 22;                                   // gravity (egg units / s^2)
@@ -80,6 +81,8 @@ const ui = (id) => document.getElementById(id);
 let physics = null;     // RAPIER.World
 let course = null;      // built level data
 let levelIndex = 0;
+let curLevel = LEVELS[0];   // the course being played (a LEVELS entry or a random course)
+let randDiff = 1;
 let state = 'menu';     // menu | play | paused | goal | splat | lost
 let egg = null;         // { body, collider, visual, health, ... }
 let colliderSurf = new Map();
@@ -136,8 +139,9 @@ function clearWorld() {
 
 function buildCourse(index) {
   clearWorld();
-  levelIndex = index;
-  const L = LEVELS[index];
+  const L = typeof index === 'number' ? LEVELS[index] : index;
+  curLevel = L;
+  levelIndex = LEVELS.indexOf(L);
   course = L.build();
   const S = SEASONS[L.season];
   scene.background = skyTexture(S.sky);
@@ -196,7 +200,7 @@ function buildCourse(index) {
     movers.push({ ...mv, body, grp });
   }
   buildFinish(course.finish);
-  decoAnim.push(...buildScenery(world3, course, L.season, 100 + index * 31));
+  decoAnim.push(...buildScenery(world3, course, L.season, 100 + (L.random ? L.seed : levelIndex * 31)));
   for (const pr of course.props) world3.add(buildProp(pr.type, pr, L.season));
   ring.visible = false;
   world3.add(ring);
@@ -471,7 +475,7 @@ function startGoal() {
   physics.removeRigidBody(egg.body);
   egg.body = null;
   const condition = Math.max(0, egg.health);
-  const ratio = runTime / LEVELS[levelIndex].par;
+  const ratio = runTime / curLevel.par;
   hatch.result = rollHatch(condition, ratio);
   hatch.condition = condition;
   world3.add(hatch.group);
@@ -570,14 +574,14 @@ function popEgg() {
   const rec = save.nest[key] ?? { count: 0, shiny: 0 };
   rec.count++; if (shiny) rec.shiny++;
   save.nest[key] = rec;
-  const L = LEVELS[levelIndex];
+  const L = curLevel;
   // every hatch, so the Nest can show each version and where it came from
-  save.log.push({ id: key, shiny, course: L.id, shellType: egg.shell.id, shell: Math.round(h.condition), time: +runTime.toFixed(1), at: Date.now() });
+  save.log.push({ id: key, shiny, course: L.id, name: L.random ? `${L.name} (${L.code})` : undefined, shellType: egg.shell.id, shell: Math.round(h.condition), time: +runTime.toFixed(1), at: Date.now() });
   if (save.log.length > 500) save.log.splice(0, save.log.length - 500);
   const prev = save.best[L.id];
   if (!prev || runTime < prev.time) save.best[L.id] = { time: runTime, shell: Math.max(prev?.shell ?? 0, h.condition) };
   else if (h.condition > (prev.shell ?? 0)) prev.shell = h.condition;
-  save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length, levelIndex + 2));
+  if (levelIndex >= 0) save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length, levelIndex + 2));
   persist();
   setTimeout(() => showHatchCard(), 700);
 }
@@ -796,7 +800,7 @@ function addHudCrack(sev) {
 function showTip(text) { const t = ui('tip'); t.textContent = text; t.classList.add('on'); tipTimer = 5; audio.tip(); }
 function hideTip() { ui('tip').classList.remove('on'); tipTimer = 0; }
 
-const screens = ['scr-title', 'scr-how', 'scr-nest', 'scr-dex', 'scr-coop', 'scr-pause', 'scr-splat', 'scr-hatch'];
+const screens = ['scr-title', 'scr-how', 'scr-nest', 'scr-dex', 'scr-coop', 'scr-random', 'scr-pause', 'scr-splat', 'scr-hatch'];
 function show(id) { screens.forEach((s) => ui(s).classList.toggle('hidden', s !== id)); }
 
 function showSplat(title, sub, delay) {
@@ -825,7 +829,7 @@ function showHatchCard() {
   ui('hatch-shell').textContent = Math.round(hatch.condition) + '%';
   ui('hatch-luck').textContent = 'x' + luck.toFixed(1);
   const last = levelIndex >= LEVELS.length - 1;
-  ui('btn-next').textContent = last ? 'Back to start' : 'Next course';
+  ui('btn-next').textContent = curLevel.random ? 'New random course' : last ? 'Back to start' : 'Next course';
   show('scr-hatch');
   ui('btn-next').focus();
 }
@@ -846,8 +850,9 @@ function renderLevelList() {
 }
 
 function startLevel(i) {
+  const lvl = typeof i === 'number' ? LEVELS[i] : i;
   audio.unlock();
-  if (i !== levelIndex || !physics) buildCourse(i);
+  if (lvl !== curLevel || !physics) buildCourse(lvl);
   else { // reset movers
     simTime = 0;
   }
@@ -857,10 +862,10 @@ function startLevel(i) {
   show(null);
   ui('hud').classList.remove('hidden');
   ui('btn-hop').classList.toggle('hidden', !touchy);
-  ui('hud-level').textContent = LEVELS[i].name;
+  ui('hud-level').textContent = lvl.random ? `${lvl.name} \u00b7 ${lvl.code}` : lvl.name;
   ui('hud-time').textContent = fmtTime(0);
   ui('danger').classList.add('hidden');
-  audio.stopMusic(); audio.startMusic(i + 1);
+  audio.stopMusic(); audio.startMusic(lvl.random ? (lvl.seed % 5) + 1 : LEVELS.indexOf(lvl) + 1);
   input.calibrate();   // however the phone is held now is "level"
   keepAwake(true);
 }
@@ -958,7 +963,7 @@ function renderDex(id) {
     const when = new Date(e.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     return `<li><span class="sw" style="background:${sh.base}"></span>
       <span class="what">${e.shiny ? '<b class="star">\u2605 Shiny</b>' : 'Normal'} from a ${sh.name.toLowerCase()} egg
-      <small>${courseById[e.course]?.name ?? 'Unknown course'} \u00b7 shell ${e.shell}% \u00b7 ${fmtTime(e.time)}</small></span>
+      <small>${courseById[e.course]?.name ?? e.name ?? 'Random course'} \u00b7 shell ${e.shell}% \u00b7 ${fmtTime(e.time)}</small></span>
       <span class="when">${when}</span></li>`;
   }).join('');
   ui('dex-log').innerHTML = rows + (older > 0 ? `<li class="older">${older} earlier hatch${older > 1 ? 'es' : ''} from before the log existed.</li>` : '');
@@ -1040,6 +1045,38 @@ function closeCoop() {
   renderNest(); show('scr-nest');
 }
 ui('btn-coop').onclick = openCoop;
+
+// ---------------- Random courses ----------------
+let randSeed = newSeed();
+function renderRandom() {
+  document.querySelectorAll('#rand-diff button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.d === randDiff)));
+  const L = randomLevel(randSeed, randDiff);
+  ui('rand-code').value = L.code;
+  ui('rand-name').textContent = L.name;
+  ui('rand-meta').textContent = `${SEASONS[L.season].label} \u00b7 par ${fmtTime(L.par)}`;
+  ui('rand-err').textContent = '';
+}
+ui('btn-random').onclick = () => { audio.unlock(); audio.click(); renderRandom(); show('scr-random'); };
+ui('rand-diff').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-d]'); if (!b) return;
+  audio.click(); randDiff = +b.dataset.d; renderRandom();
+});
+ui('rand-roll').onclick = () => { audio.click(); randSeed = newSeed(); renderRandom(); };
+ui('rand-code').addEventListener('change', () => {
+  const c = parseCode(ui('rand-code').value, randDiff);
+  if (!c) { ui('rand-err').textContent = 'Codes look like M-48213.'; return; }
+  randSeed = c.seed; randDiff = c.diff; renderRandom();
+});
+ui('rand-copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(ui('rand-code').value); ui('rand-err').textContent = 'Code copied.'; }
+  catch { ui('rand-code').select(); ui('rand-err').textContent = 'Select the code and copy it.'; }
+};
+ui('rand-play').onclick = () => {
+  const c = parseCode(ui('rand-code').value, randDiff);
+  if (c) { randSeed = c.seed; randDiff = c.diff; }
+  audio.unlock(); audio.click(); resumeTiltPref();
+  startLevel(randomLevel(randSeed, randDiff));
+};
 ui('coop-back').onclick = () => { audio.click(); closeCoop(); };
 ui('btn-mute').onclick = () => {
   audio.unlock();
@@ -1050,13 +1087,14 @@ ui('btn-mute').textContent = `Sound: ${audio.muted ? 'off' : 'on'}`;
 document.querySelectorAll('[data-back]').forEach((b) => (b.onclick = () => { audio.click(); show('scr-title'); }));
 ui('btn-pause').onclick = () => pause();
 ui('btn-resume').onclick = () => resume();
-ui('btn-restart').onclick = () => startLevel(levelIndex);
+ui('btn-restart').onclick = () => startLevel(curLevel);
 ui('btn-quit').onclick = () => toMenu();
-ui('btn-retry').onclick = () => startLevel(levelIndex);
-ui('btn-again').onclick = () => startLevel(levelIndex);
+ui('btn-retry').onclick = () => startLevel(curLevel);
+ui('btn-again').onclick = () => startLevel(curLevel);
 ui('btn-menu').onclick = () => toMenu();
 ui('btn-next').onclick = () => {
-  if (levelIndex >= LEVELS.length - 1) toMenu(); else startLevel(levelIndex + 1);
+  if (curLevel.random) startLevel(randomLevel(newSeed(), curLevel.diff));
+  else if (levelIndex >= LEVELS.length - 1) toMenu(); else startLevel(levelIndex + 1);
 };
 
 input.onKey = (code) => {
@@ -1065,7 +1103,7 @@ input.onKey = (code) => {
   if (code === 'Escape' || code === 'KeyP') {
     if (state === 'play') pause(); else if (state === 'paused') resume();
   } else if (code === 'KeyR') {
-    if (['play', 'splat', 'lost', 'paused'].includes(state)) startLevel(levelIndex);
+    if (['play', 'splat', 'lost', 'paused'].includes(state)) startLevel(curLevel);
   } else if (code === 'Space') {
     hop();
   } else if (code === 'KeyM') {
@@ -1089,6 +1127,6 @@ requestAnimationFrame(frame);
 window.__fe = {
   get state() { return state; }, get egg() { return egg; }, get course() { return course; }, get runTime() { return runTime; },
   get hatch() { return hatch; }, get camYaw() { return camYaw; },
-  startLevel, toMenu, input, LEVELS,
+  startLevel, toMenu, input, LEVELS, randomLevel,
   teleport(x, y, z) { egg.body.setTranslation({ x, y, z }, true); egg.body.setLinvel({ x: 0, y: 0, z: 0 }, true); },
 };

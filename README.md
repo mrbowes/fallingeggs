@@ -39,6 +39,7 @@ Pushing to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`
   - Summer: *Sunny Spiral* (a long spiral around a lighthouse), *Beach Hop* (ramp jumps, punching gloves).
   - Fall: *Crackle Canyon*, *Harvest Swing*. Pendulums, leaf-pile drops, the spinning spatula.
   - Winter: *Frosty Peaks*, *Sunny Side Down*. Ice, pistons, a frozen spiral and the finale.
+- **Random courses** (Easy / Medium / Hard). A seeded generator strings together building blocks (curves, rail-free bridges, drops, jumps, gloves, pendulums, spatulas, pistons, ice, spirals). It follows fairness rules (run-ups before jumps, soft landings, gaps wider than the egg) and rejects any piece that would run into or pass too close above earlier track. Each course has a shareable code such as `M-48213`; the same code always builds the same course. See `src/generator.js`.
 - **Obstacles:** rubber posts, punching gloves on a timer, swinging pendulums, sweepers and sliding pistons.
 - **Hatching with skill-weighted RNG.** At the nest the egg wobbles, cracks and pops open. A clean shell and a time under par raise your "luck", which boosts rare and legendary odds. There are 13 hatchlings in 4 rarities, each with a shiny variant (1 in 20, or 1 in 8 for a pristine egg). Even the shell colour is rolled per run, from common white and brown up to a 1% golden egg.
 - **The Coop:** a 3D farm where every hatchling you've collected (plus Mother Hen) wanders about. They peck, nap, chase each other, splash in the pond and chat with little squeaks. Drag to look around, pinch or scroll to zoom.
@@ -53,6 +54,8 @@ Pushing to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`
 | `src/builder.js` | `CourseBuilder`: a "turtle" that lays straights, turns, ledges, pads, pegs, pistons and sweepers |
 | `src/levels.js` | Course definitions (read these first to make new levels) |
 | `src/seasons.js` | Season looks, scenery, props and weather |
+| `src/generator.js` | Random course generator, course codes and par estimates |
+| `music/` | The theme as MIDI, plus notes for recording a replacement loop in Reaper |
 | `src/coop.js` | The Coop farm scene and hatchling behaviour |
 | `src/egg.js` | Egg profile, physics hull, crack-texture painting, splat effect, hatch halves |
 | `src/creatures.js` | Hatchling models, rarity table and hatch roll |

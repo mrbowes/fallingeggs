@@ -45,6 +45,7 @@
       <h1>Falling<br />Eggs</h1>
       <p class="sub">Tilt the world. Mind the shell. Hatch something.</p>
       <div class="levels" id="level-list"></div>
+      <button id="btn-random" class="btn random-btn">Random course</button>
       <div class="row">
         <button id="btn-nest" class="btn ghost">The Nest</button>
         <button id="btn-how" class="btn ghost">How to play</button>
@@ -80,6 +81,34 @@
       <button id="btn-coop" class="btn coop-btn">Visit the coop</button>
       <div id="nest-grid"></div>
       <button class="btn" data-back>Back</button>
+    </div>
+  </section>
+
+  <!-- Random course picker -->
+  <section id="scr-random" class="screen hidden">
+    <div class="panel">
+      <h2>Random course</h2>
+      <p class="sub">Every code makes the same course, so you can share one with a friend.</p>
+      <div id="rand-diff" class="seg" role="group" aria-label="Difficulty">
+        <button data-d="0" aria-pressed="false">Easy</button>
+        <button data-d="1" aria-pressed="true">Medium</button>
+        <button data-d="2" aria-pressed="false">Hard</button>
+      </div>
+      <div class="rand-card">
+        <div id="rand-name">Maple Ramble</div>
+        <div id="rand-meta"></div>
+        <label for="rand-code">Course code</label>
+        <div class="code-row">
+          <input id="rand-code" autocomplete="off" spellcheck="false" inputmode="text" />
+          <button id="rand-copy" class="btn ghost">Copy</button>
+        </div>
+        <div id="rand-err" aria-live="polite"></div>
+      </div>
+      <div class="row">
+        <button id="rand-roll" class="btn ghost">Roll another</button>
+        <button id="rand-play" class="btn">Play</button>
+      </div>
+      <button class="btn ghost back-small" data-back>Back</button>
     </div>
   </section>
 
