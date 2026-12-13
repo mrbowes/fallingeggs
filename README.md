@@ -1,6 +1,6 @@
 # Falling Eggs
 
-A retro, cute, physics-heavy take on *Marble Madness*: you don't steer the egg, you **tilt the world**. Roll a fragile, lopsided egg down floating courses to the nest at the bottom. Hard knocks crack the shell, big falls splat it, and an egg that makes it to the nest hatches into a random collectible baby creature.
+Roll a fragile, lopsided egg down floating courses to the nest at the bottom. Hard knocks crack the shell, big falls splat it, and an egg that makes it to the nest hatches into a random collectible baby creature.
 
 ## Play
 
