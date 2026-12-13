@@ -171,13 +171,14 @@ export class EggVisual {
 
 // ---------- Splat: shards + yolk ----------
 export class Splat {
-  constructor(parent, pos, normal, gravity, shellColor) {
+  constructor(parent, pos, normal, gravity, shellColor, opts = {}) {
+    this.fried = !!opts.fried;
     this.group = new THREE.Group();
     parent.add(this.group);
     this.t = 0;
     this.gravity = gravity.clone();
     this.floorN = normal.clone().normalize();
-    this.floorP = pos.clone().addScaledVector(this.floorN, -0.38);
+    this.floorP = this.fried ? pos.clone().addScaledVector(this.floorN, -0.4) : pos.clone().addScaledVector(this.floorN, -0.38);
     this.shards = [];
     const shellMat = new THREE.MeshLambertMaterial({ color: shellColor, side: THREE.DoubleSide, flatShading: true });
     for (let i = 0; i < 18; i++) {
@@ -207,6 +208,23 @@ export class Splat {
     this.yolk.position.copy(this.floorP).addScaledVector(this.floorN, 0.06);
     this.yolk.scale.set(0.01, 0.01, 0.01);
     this.group.add(this.white, this.yolk);
+    if (this.fried) {
+      // crispy golden-brown lace round the edge
+      this.crisp = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.12, 24), new THREE.MeshLambertMaterial({ color: 0xc98b3a, side: THREE.DoubleSide }));
+      this.crisp.geometry.rotateX(-Math.PI / 2);
+      this.crisp.quaternion.copy(q);
+      this.crisp.position.copy(this.floorP).addScaledVector(this.floorN, 0.015);
+      this.crisp.scale.setScalar(0.01);
+      this.group.add(this.crisp);
+      this.puffs = [];
+      const pm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false });
+      for (let i = 0; i < 8; i++) {
+        const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.18 + Math.random() * 0.2, 0), pm.clone());
+        m.position.copy(this.floorP).add(new THREE.Vector3((Math.random() - 0.5) * 2.4, 0.1, (Math.random() - 0.5) * 2.4));
+        this.puffs.push({ m, sp: 0.8 + Math.random(), y0: m.position.y, ph: Math.random() });
+        this.group.add(m);
+      }
+    }
     this.blobs = [];
     for (let i = 0; i < 7; i++) {
       const s = new THREE.Mesh(new THREE.CircleGeometry(0.12 + Math.random() * 0.2, 10), this.white.material);
@@ -222,7 +240,13 @@ export class Splat {
   update(dt) {
     this.t += dt;
     const e = Math.min(1, this.t / 0.35), ease = 1 - (1 - e) ** 3;
-    this.white.scale.setScalar(0.01 + ease * 1.05);
+    const big = this.fried ? 1.9 : 1.05;
+    this.white.scale.setScalar(0.01 + ease * big);
+    if (this.crisp) this.crisp.scale.setScalar(0.01 + ease * big);
+    if (this.puffs) for (const p of this.puffs) {
+      const k = ((this.t * p.sp * 0.5 + p.ph) % 1);
+      p.m.position.y = p.y0 + k * 2.2; p.m.material.opacity = 0.45 * Math.sin(k * Math.PI); p.m.scale.setScalar(1 + k * 2);
+    }
     this.yolk.scale.set(0.01 + ease, 0.01 + ease * 0.45, 0.01 + ease);
     this.blobs.forEach((b, i) => b.scale.setScalar(0.01 + Math.min(1, Math.max(0, (this.t - 0.05 * i) / 0.3))));
     const tmp = new THREE.Vector3();

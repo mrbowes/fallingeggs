@@ -120,10 +120,69 @@ export function buildScenery(group, course, season, seed) {
     group.add(g);
     anim.push({ o: g, drift: 0.3 + r() * 0.5, x0: g.position.x, ph: r() * 100 });
   }
-  const sea = new THREE.Mesh(new THREE.CircleGeometry(400, 24), lam(season === 'winter' ? 0xf4f8ff : 0xffffff, { emissive: 0x606870 }));
-  sea.rotation.x = -Math.PI / 2; sea.position.set(c.x, course.killY - 6, c.z);
-  group.add(sea);
+  // The giant frying pan everything floats above. Fall off the course and you land in it.
+  const R = Math.max(size.x, size.z) * 0.5 + 24;
+  course.pan = { x: c.x, z: c.z, y: course.killY, R };
+  group.add(buildPan(course.pan, course.spawn.heading, anim, r));
   return anim;
+}
+
+function buildPan(pan, heading, anim, r) {
+  const g = new THREE.Group();
+  const iron = lam(0x34343c), ironLite = lam(0x5c5c68), ironDark = lam(0x22222a);
+  const { R } = pan;
+  // body and cooking surface
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(R + 1.5, R * 0.96, 2.5, 72), ironDark);
+  base.position.y = -1.3; g.add(base);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 72), new THREE.MeshPhongMaterial({ color: 0x45454f, shininess: 70, specular: 0x8a8a98, flatShading: true }));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; g.add(floor);
+  // a little oil sheen
+  for (let i = 0; i < 9; i++) {
+    const o = new THREE.Mesh(new THREE.CircleGeometry(2 + r() * 6, 16), new THREE.MeshBasicMaterial({ color: 0xc8b878, transparent: true, opacity: 0.12, depthWrite: false }));
+    o.rotation.x = -Math.PI / 2; const a = r() * 6.28, d = r() * R * 0.8;
+    o.position.set(Math.cos(a) * d, 0.03, Math.sin(a) * d); g.add(o);
+  }
+  // sloped wall and rolled lip
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(R + 3, R, 5, 72, 1, true), new THREE.MeshLambertMaterial({ color: 0x3a3a44, side: THREE.DoubleSide, flatShading: true }));
+  wall.position.y = 2.5; g.add(wall);
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(R + 3, 0.7, 6, 72), ironLite);
+  lip.rotation.x = Math.PI / 2; lip.position.y = 5; g.add(lip);
+  // the long handle, pointing ahead of the start so it runs off toward the horizon
+  const hd = new THREE.Group();
+  const len = R * 1.5;
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(7, 2.2, len), iron);
+  bar.position.set(0, 0, len / 2); hd.add(bar);
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(3, 0.6, len - 6), ironLite);
+  ridge.position.set(0, 1.3, len / 2 + 1); hd.add(ridge);
+  const hole = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.9, 6, 16), iron);
+  hole.rotation.x = Math.PI / 2; hole.position.set(0, 0, len + 1.2); hd.add(hole);
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(7, 2.2, 3), iron); cap.position.set(0, 0, len - 1.4); hd.add(cap);
+  for (const sx of [-2, 2]) { const rv = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.6, 8), ironLite); rv.position.set(sx, 1.4, 3); hd.add(rv); }
+  hd.rotation.y = heading; hd.position.set(Math.sin(heading) * (R + 2), 4, Math.cos(heading) * (R + 2));
+  hd.rotateX(-0.12);
+  g.add(hd);
+  // a pat of butter, melting
+  const bx = Math.sin(heading + 2.2) * R * 0.45, bz = Math.cos(heading + 2.2) * R * 0.45;
+  const puddle = new THREE.Mesh(new THREE.CircleGeometry(7, 20), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.55, depthWrite: false }));
+  puddle.rotation.x = -Math.PI / 2; puddle.position.set(bx, 0.05, bz); g.add(puddle);
+  const butter = new THREE.Mesh(new THREE.BoxGeometry(6, 2.2, 4.2), lam(0xfff1a8, { emissive: 0x2a2400 }));
+  butter.position.set(bx, 1.0, bz); butter.rotation.y = 0.5; butter.rotation.z = 0.05; g.add(butter);
+  // steam: soft round puffs rising off the hot iron
+  const pc = document.createElement('canvas'); pc.width = pc.height = 64;
+  const pg = pc.getContext('2d'); const gr = pg.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  pg.fillStyle = gr; pg.fillRect(0, 0, 64, 64);
+  const puffTex = new THREE.CanvasTexture(pc);
+  for (let i = 0; i < 16; i++) {
+    const w = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, opacity: 0.3, depthWrite: false }));
+    const a = r() * 6.28, d = r() * R * 0.85;
+    w.position.set(Math.cos(a) * d, 1 + r() * 10, Math.sin(a) * d);
+    w.scale.setScalar(4);
+    g.add(w);
+    anim.push({ o: w, steam: true, y0: 1, h: 12 + r() * 6, sp: 1.2 + r() * 1.5, base: 3 + r() * 3 });
+  }
+  g.position.set(pan.x, pan.y, pan.z);
+  return g;
 }
 
 // Big set pieces that levels can ask for (lighthouse in the middle of a spiral, etc).

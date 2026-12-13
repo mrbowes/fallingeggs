@@ -106,8 +106,8 @@ const decoAnim = [];
 let weather = null;
 let coop = null;
 let coop2d = null;
-let coopView = '2d';
-try { coopView = localStorage.getItem('fallingeggs.coopView') || '2d'; } catch { /* ignore */ }
+// The 3D coop (src/coop.js) is kept but hidden for now; flip this to '3d' to bring it back.
+const coopView = '2d';
 
 // ---------------- Course building ----------------
 function boxGeometry(hx, hy, hz) {
@@ -149,7 +149,7 @@ function buildCourse(index) {
   course = L.build();
   const S = SEASONS[L.season];
   scene.background = skyTexture(S.sky);
-  scene.fog = new THREE.Fog(S.fog, 45, 150);
+  scene.fog = new THREE.Fog(S.fog, 55, 230);
   hemi.color.setHex(S.hemi[0]); hemi.groundColor.setHex(S.hemi[1]); hemi.intensity = S.hemi[2];
   sun.color.setHex(S.sun[0]); sun.intensity = S.sun[1];
   weather?.dispose();
@@ -659,7 +659,7 @@ function frame(now) {
       }
       checkTips(pivot);
       updateRing(pivot, lv);
-      if (t.y < course.killY) lostEgg();
+      if (t.y < course.killY + 11) lostEgg();
       else if (insideFinish(pivot)) startGoal();
     }
   } else {
@@ -667,6 +667,17 @@ function frame(now) {
     audio.roll(0, false);
   }
   if (state === 'goal' && hatch) updateHatch(dt);
+  // falling off the course: into the pan, or past it into the sky
+  if (state === 'lost' && egg?.body) {
+    const t = egg.body.translation(), pan = course.pan;
+    const inPan = Math.hypot(t.x - pan.x, t.z - pan.z) < pan.R - 0.5;
+    if (inPan && t.y < pan.y + 0.45) fryEgg(new THREE.Vector3(t.x, pan.y + 0.42, t.z));
+    else if (t.y < pan.y - 30 && !egg.overboard) {
+      egg.overboard = true;
+      const lines = ['Missed the pan entirely.', 'Free-range, technically.', 'It wanted to fly.'];
+      showSplat('OVERBOARD!', lines[(Math.random() * lines.length) | 0], 200);
+    }
+  }
   if (splat) splat.update(dt);
 
   // ----- world tilt (visual) around the egg -----
@@ -720,7 +731,13 @@ function frame(now) {
   // scenery bob
   const tt = now / 1000;
   for (const d of decoAnim) {
-    if (d.drift) d.o.position.x = d.x0 + Math.sin(tt * 0.05 * d.drift + d.ph) * 12;
+    if (d.steam) {
+      d.o.position.y += d.sp * dt;
+      const k = (d.o.position.y - d.y0) / d.h;
+      d.o.material.opacity = 0.35 * Math.sin(Math.min(1, Math.max(0, k)) * Math.PI);
+      d.o.scale.setScalar((d.base ?? 4) * (1 + k * 1.5));
+      if (k >= 1) d.o.position.y = d.y0;
+    } else if (d.drift) d.o.position.x = d.x0 + Math.sin(tt * 0.05 * d.drift + d.ph) * 12;
     else d.o.position.y = d.y0 + Math.sin(tt * 0.6 + d.ph) * d.amp;
   }
 
@@ -774,14 +791,26 @@ function checkTips(p) {
 }
 
 function lostEgg() {
+  // Fell off. Keep simulating the fall; the pan (or the sky) decides how it ends.
   state = 'lost';
   timerOn = false;
   audio.fall();
   hideTip();
   ring.visible = false;
   ui('danger').classList.add('hidden');
-  const lines = ['Into the clouds it goes.', 'Free-range, technically.', 'Gone. Reduced to atoms.', 'It wanted to fly.'];
-  showSplat('OVERBOARD!', lines[(Math.random() * lines.length) | 0], 900);
+}
+
+function fryEgg(pos) {
+  splat = new Splat(world3, pos, new THREE.Vector3(0, 1, 0), levelGravity, egg.shell.base, { fried: true });
+  world3.remove(egg.visual.mesh);
+  physics.removeRigidBody(egg.body);
+  egg.body = null; egg.health = 0;
+  audio.splat(); audio.sizzle();
+  shake = 0.5;
+  state = 'splat';
+  updateShellHud();
+  const lines = ['Sunny side down.', 'Fried to perfection.', 'Breakfast is served.', 'Over easy? Over.', 'Well, that\'s one way to cook.'];
+  showSplat('FRIED!', lines[(Math.random() * lines.length) | 0], 900);
 }
 
 // ---------------- UI ----------------
@@ -1054,12 +1083,6 @@ function openCoop() {
   show('scr-coop');
   if (!audio.musicOn) audio.startMusic(5);
 }
-ui('coop-view').onclick = () => {
-  coopView = coopView === '2d' ? '3d' : '2d';
-  try { localStorage.setItem('fallingeggs.coopView', coopView); } catch { /* ignore */ }
-  if (coopView === '3d') coop2d?.close();
-  openCoop();
-};
 function closeCoop() {
   if (state !== 'coop') return;
   coop?.close(); coop2d?.close();

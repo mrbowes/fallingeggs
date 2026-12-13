@@ -102,6 +102,16 @@ export class Audio {
       default: this._tone(1500 * r, 0.08, 'square', v, 0, 2300); if (Math.random() < 0.5) this._tone(1600 * r, 0.07, 'square', v, 0.1, 2400);
     }
   }
+  sizzle() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true;
+    const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 3500;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 3);
+    s.connect(f).connect(g).connect(this.sfx); s.start(t); s.stop(t + 3.1);
+    for (let i = 0; i < 14; i++) this._noiseHit(0.02, 5000 + Math.random() * 3000, 6, 0.3, 'bandpass', 0.1 + Math.random() * 2.4);
+  }
   splish() { if (this.ctx) this._noiseHit(0.18, 1800, 1.5, 0.08); }
   click() { if (this.ctx) this._tone(660, 0.06, 'square', 0.08); }
   wobble() { if (this.ctx) { this._noiseHit(0.05, 3000, 5, 0.2); this._tone(500 + Math.random() * 200, 0.06, 'triangle', 0.08); } }
