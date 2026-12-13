@@ -16,11 +16,14 @@ Pushing to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`
 
 | Action | Keyboard | Gamepad | Touch / mouse |
 | --- | --- | --- | --- |
-| Tilt the world | WASD / arrow keys | Left stick or d-pad | Drag anywhere |
+| Tilt the world | WASD / arrow keys | Left stick or d-pad | Drag anywhere, or tilt the phone |
 | Turn the camera | Q / E | Right stick or bumpers | |
 | Restart | R | Y / Triangle | |
 | Pause | Esc / P | Start | II button |
+| Recenter phone tilt | | | Recenter button |
 | Mute | M | | Title screen |
+
+**Phone tilt:** tap *Phone tilt* on the title screen (iOS asks for motion access). Each course starts by treating however you hold the phone as level; *Recenter* resets that at any time. Tilting needs the page served over https, so it works on GitHub Pages but not inside sandboxed previews. The screen stays awake while you play.
 
 ## What's in it
 

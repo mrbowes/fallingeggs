@@ -801,10 +801,14 @@ function startLevel(i) {
   ui('hud-time').textContent = fmtTime(0);
   ui('danger').classList.add('hidden');
   audio.stopMusic(); audio.startMusic(i + 1);
+  input.calibrate();   // however the phone is held now is "level"
+  keepAwake(true);
 }
 
 function toMenu() {
   state = 'menu';
+  keepAwake(false);
+  refreshTiltUi();
   input.enabled = false;
   ui('hud').classList.add('hidden');
   ui('danger').classList.add('hidden');
@@ -825,6 +829,7 @@ function pause() {
 function resume() {
   if (state !== 'paused') return;
   state = 'play';
+  input.calibrate();
   show(null);
   last = performance.now();
 }
@@ -870,10 +875,48 @@ function renderNest() {
   }).join('');
 }
 
+// ---------------- Phone tilt ----------------
+const touchy = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+let tiltPref = false;
+try { tiltPref = localStorage.getItem('fallingeggs.tilt') === '1'; } catch { /* ignore */ }
+const tiltBtns = [ui('btn-tilt'), ui('btn-tilt-p')];
+if (touchy && Input.tiltSupported) tiltBtns.forEach((b) => b.classList.remove('hidden'));
+function refreshTiltUi() {
+  const on = input.motion.on;
+  tiltBtns.forEach((b) => (b.textContent = `Phone tilt: ${on ? 'on' : tiltPref ? 'tap a course' : 'off'}`));
+  ui('btn-recenter').classList.toggle('hidden', !on);
+}
+async function setTilt(want) {
+  if (!want) {
+    input.disableTilt(); tiltPref = false;
+  } else {
+    const ok = await input.enableTilt();
+    tiltPref = ok;
+    if (!ok) showTip('No tilt data from this browser. Open the game in Safari or Chrome over https, then allow motion access.');
+  }
+  try { localStorage.setItem('fallingeggs.tilt', tiltPref ? '1' : '0'); } catch { /* ignore */ }
+  refreshTiltUi();
+  return input.motion.on;
+}
+tiltBtns.forEach((b) => (b.onclick = () => { audio.unlock(); audio.click(); setTilt(!input.motion.on); }));
+ui('btn-recenter').onclick = () => { input.calibrate(); audio.click(); showTip('Recentered: this is level now.'); };
+// re-enable a saved preference on the first tap (iOS needs a tap to ask)
+function resumeTiltPref() { if (tiltPref && !input.motion.on && touchy) setTilt(true); }
+
+// keep the screen awake while playing
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && !wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => (wakeLock = null)); }
+    if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch { wakeLock = null; }
+}
+refreshTiltUi();
+
 // buttons
 ui('level-list').addEventListener('click', (e) => {
   const b = e.target.closest('.lvl');
-  if (b && !b.disabled) { audio.unlock(); audio.click(); startLevel(+b.dataset.level); }
+  if (b && !b.disabled) { audio.unlock(); audio.click(); resumeTiltPref(); startLevel(+b.dataset.level); }
 });
 ui('btn-how').onclick = () => { audio.unlock(); audio.click(); show('scr-how'); };
 ui('btn-nest').onclick = () => { audio.unlock(); audio.click(); renderNest(); show('scr-nest'); };
@@ -908,7 +951,7 @@ input.onKey = (code) => {
     startLevel(Math.min(save.unlocked - 1, LEVELS.length - 1));
   }
 };
-addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('visibilitychange', () => { if (document.hidden) pause(); else if (state !== 'menu') keepAwake(true); });
 addEventListener('pointerdown', () => audio.unlock(), { once: true });
 
 // ---------------- Boot ----------------
