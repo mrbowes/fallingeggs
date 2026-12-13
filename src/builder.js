@@ -259,10 +259,36 @@ export class CourseBuilder {
     return this;
   }
 
+  // Where the frying pan goes: centred under the course, big enough to catch falls.
+  _panFor() {
+    const box3 = new THREE.Box3();
+    for (const b of this.boxes) box3.expandByPoint(b.pos);
+    const c = box3.getCenter(new THREE.Vector3()), size = box3.getSize(new THREE.Vector3());
+    return { x: c.x, z: c.z, y: this.lowest - 14, R: Math.max(size.x, size.z) * 0.5 + 24 };
+  }
+
+  // Finale: a chute down to the pan's rim, then along the pan handle itself to the nest.
+  panFinish({ handleLen = 24, w = 2.6 } = {}) {
+    const pan = this._panFor();
+    const f = this.fwd();
+    const dx = this.p.x - pan.x, dz = this.p.z - pan.z, rim = pan.R + 3;
+    const bq = 2 * (dx * f.x + dz * f.z), cq = dx * dx + dz * dz - rim * rim;
+    const t = Math.max(8, (-bq + Math.sqrt(Math.max(0, bq * bq - 4 * cq))) / 2);
+    const lipY = pan.y + 5.7;
+    this.tip('Down the chute and out along the pan handle!');
+    this.straight({ len: t, drop: Math.max(0, this.p.y - (lipY + 0.5)), w: 3.2, mat: 'iron', wallMat: 'stone', walls: true });
+    this.straight({ len: handleLen, drop: 0.8, w, mat: 'iron', walls: false });
+    this.finish({ mat: 'mitt', w: 4.2, len: 5 });
+    this.panOverride = { ...pan, customHandle: true };
+    return this;
+  }
+
   build() {
+    const pan = this.panOverride ?? this._panFor();
     return {
+      pan,
       boxes: this.boxes, cyls: this.cyls, movers: this.movers, tips: this.tips, decor: this.decor,
-      spawn: this.spawn, finish: this.finishZone, killY: this.lowest - 14, path: this.path, props: this.props,
+      spawn: this.spawn, finish: this.finishZone, killY: pan.y, path: this.path, props: this.props,
     };
   }
 }

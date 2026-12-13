@@ -9,6 +9,7 @@ import { Input } from './input.js';
 import { SEASONS, SEASON_ORDER, buildScenery, buildProp, Weather } from './seasons.js';
 import { Coop } from './coop.js';
 import { Coop2D } from './coop2d.js';
+import { Walls, HIT_MIN } from './walls.js';
 import { DIFFS, randomLevel, newSeed, codeFor, parseCode } from './generator.js';
 
 // ---------------- Tunables ----------------
@@ -106,6 +107,8 @@ const decoAnim = [];
 let weather = null;
 let coop = null;
 let coop2d = null;
+let walls = null;
+let friedTrail = [];   // eggs that fried in the pan stay there until the course is finished
 // The 3D coop (src/coop.js) is kept but hidden for now; flip this to '3d' to bring it back.
 const coopView = '2d';
 
@@ -135,6 +138,7 @@ function clearWorld() {
     o.traverse?.((c) => { if (c.geometry) c.geometry.dispose(); });
   }
   decoAnim.length = 0;
+  friedTrail = [];
   if (physics) { physics.free(); physics = null; }
   colliderSurf = new Map();
   movers = [];
@@ -159,7 +163,9 @@ function buildCourse(index) {
   physics.timestep = DT;
   const fixed = physics.createRigidBody(RAPIER.RigidBodyDesc.fixed());
 
+  walls = new Walls({ physics, RAPIER, body: fixed, colliderSurf, group: world3, surfaceMaterial, boxGeometry, colliderFor });
   for (const b of course.boxes) {
+    if (!b.visualOnly && walls.add(b)) continue; // breakable fence/hedge/hay/snow walls
     if (!b.visualOnly) {
       const d = colliderFor(RAPIER.ColliderDesc.cuboid(b.half.x, b.half.y, b.half.z), b.surf)
         .setTranslation(b.pos.x, b.pos.y, b.pos.z).setRotation(b.quat);
@@ -293,6 +299,7 @@ function spawnEgg() {
     RAPIER.ColliderDesc.roundConvexHull(hull.points, hull.border).setDensity(1).setFriction(0.8).setRestitution(0.1),
     body,
   );
+  if (walls) walls.brokenThisRun = 0;
   egg = { body, collider, visual, shell, health: 100, grounded: false, lastHard: 0.6, cracks: 0, lastKnock: 0 };
   camYaw = sp.heading;
   simTime = 0; accumulator = 0; runTime = 0; timerOn = false;
@@ -313,7 +320,7 @@ function removeEgg() {
     if (physics && egg.body) physics.removeRigidBody(egg.body);
     egg = null;
   }
-  if (splat) { splat.dispose(); splat = null; }
+  if (splat) { if (splat.fried) friedTrail.push(splat); else splat.dispose(); splat = null; }
   if (hatch) { hatch.group.parent?.remove(hatch.group); hatch = null; }
 }
 
@@ -365,7 +372,7 @@ function stepPhysics() {
         const s = SURFACES[colliderSurf.get(other.handle)] ?? SURFACES.stone;
         const n = man.normal(); // points from collider1 to collider2
         // normal pointing from the surface into the egg
-        contacts.push({ hard: s.hard, n: new THREE.Vector3(n.x, n.y, n.z).multiplyScalar(flipped ? 1 : -1) });
+        contacts.push({ hard: s.hard, handle: other.handle, n: new THREE.Vector3(n.x, n.y, n.z).multiplyScalar(flipped ? 1 : -1) });
       }
     });
   });
@@ -387,6 +394,8 @@ function stepPhysics() {
     const dmg = damageFor(impact, h);
     if (dmg > 0.4 && state === 'play') hurtEgg(dmg, dv, hit?.n ?? null);
   }
+  // knocks on breakable walls wear them down (only the part of the hit aimed into the wall)
+  if (hit && best > 0.3 && impact * best >= HIT_MIN && state === 'play') walls?.hit(hit.handle, impact * best, hit.n, audio);
   egg.lastHit = hit ? hit.hard : undefined;
 }
 
@@ -480,7 +489,8 @@ function startGoal() {
   egg.body = null;
   const condition = Math.max(0, egg.health);
   const ratio = runTime / curLevel.par;
-  hatch.result = rollHatch(condition, ratio);
+  hatch.tidy = (walls?.brokenThisRun ?? 0) === 0;
+  hatch.result = rollHatch(condition, ratio, hatch.tidy ? 0.25 : 0);
   hatch.condition = condition;
   world3.add(hatch.group);
   ring.visible = false;
@@ -587,6 +597,7 @@ function popEgg() {
   else if (h.condition > (prev.shell ?? 0)) prev.shell = h.condition;
   if (levelIndex >= 0) save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length, levelIndex + 2));
   persist();
+  course.dirty = true; // finished: next attempt gets fresh fences
   setTimeout(() => showHatchCard(), 700);
 }
 
@@ -659,7 +670,12 @@ function frame(now) {
       }
       checkTips(pivot);
       updateRing(pivot, lv);
-      if (t.y < course.killY + 11) lostEgg();
+      if (t.y < course.killY + 11 && !egg.grounded && lv.y < -3 && !trackBelow(t)) lostEgg();
+      else if (t.y < course.killY + 1) lostEgg();
+      // remember the last solid spot on the track, for the butter save
+      if (egg.grounded && Math.abs(lv.y) < 2 && t.y > course.killY + 7 && simTime - (egg.safeAt ?? -9) > 0.25) {
+        egg.safeAt = simTime; egg.safe = { pos: new THREE.Vector3(t.x, t.y, t.z), yaw: camYaw };
+      }
       else if (insideFinish(pivot)) startGoal();
     }
   } else {
@@ -671,7 +687,14 @@ function frame(now) {
   if (state === 'lost' && egg?.body) {
     const t = egg.body.translation(), pan = course.pan;
     const inPan = Math.hypot(t.x - pan.x, t.z - pan.z) < pan.R - 0.5;
-    if (inPan && t.y < pan.y + 0.45) fryEgg(new THREE.Vector3(t.x, pan.y + 0.42, t.z));
+    const bt = pan.butter;
+    let onButter = false;
+    if (bt && !egg.butterUsed && t.y < bt.top + 0.5) {
+      const lx = t.x - bt.x, lz = t.z - bt.z, c = Math.cos(-bt.rot), s2 = Math.sin(-bt.rot);
+      onButter = Math.abs(lx * c - lz * s2) < bt.hx + 0.3 && Math.abs(lx * s2 + lz * c) < bt.hz + 0.3;
+    }
+    if (onButter) butterSave();
+    else if (inPan && t.y < pan.y + 0.45) fryEgg(new THREE.Vector3(t.x, pan.y + 0.42, t.z));
     else if (t.y < pan.y - 30 && !egg.overboard) {
       egg.overboard = true;
       const lines = ['Missed the pan entirely.', 'Free-range, technically.', 'It wanted to fly.'];
@@ -679,6 +702,7 @@ function frame(now) {
     }
   }
   if (splat) splat.update(dt);
+  walls?.update(dt, levelGravity);
 
   // ----- world tilt (visual) around the egg -----
   if (!pivot) pivot = hatch ? hatch.from.clone() : (splat ? splat.floorP.clone() : course?.spawn.pos.clone() ?? new THREE.Vector3());
@@ -731,7 +755,10 @@ function frame(now) {
   // scenery bob
   const tt = now / 1000;
   for (const d of decoAnim) {
-    if (d.steam) {
+    if (d.flame) {
+      const k = 0.75 + 0.3 * Math.sin(tt * 11 + d.ph) + 0.1 * Math.sin(tt * 23 + d.ph * 2);
+      if (d.glow) d.o.scale.setScalar(0.85 + 0.2 * Math.sin(tt * 3 + d.ph)); else d.o.scale.set(1, k, 1);
+    } else if (d.steam) {
       d.o.position.y += d.sp * dt;
       const k = (d.o.position.y - d.y0) / d.h;
       d.o.material.opacity = 0.35 * Math.sin(Math.min(1, Math.max(0, k)) * Math.PI);
@@ -746,6 +773,13 @@ function frame(now) {
   if (tipTimer > 0) { tipTimer -= dt; if (tipTimer <= 0) hideTip(); }
 
   renderer.render(scene, camera);
+}
+
+// Is there any track just below the egg? (So a bouncy egg low on the finale chute isn't "lost".)
+function trackBelow(t) {
+  const ray = new RAPIER.Ray({ x: t.x, y: t.y, z: t.z }, { x: 0, y: -1, z: 0 });
+  const hit = physics.castRay(ray, 6, true, undefined, undefined, undefined, egg.body);
+  return !!hit;
 }
 
 function insideFinish(p) {
@@ -798,6 +832,22 @@ function lostEgg() {
   hideTip();
   ring.visible = false;
   ui('danger').classList.add('hidden');
+}
+
+// Secret: land on the butter and it pops you back up to where you fell from.
+function butterSave() {
+  egg.butterUsed = true;
+  const safe = egg.safe ?? { pos: course.spawn.pos.clone(), yaw: course.spawn.heading };
+  egg.body.setTranslation({ x: safe.pos.x, y: safe.pos.y + 0.8, z: safe.pos.z }, true);
+  egg.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+  egg.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  camYaw = safe.yaw;
+  const bm = course.pan.butter.mesh; bm.scale.y = 0.5; bm.position.y = 0.6; // it melted a bit
+  state = 'play';
+  timerOn = true;
+  audio.butter?.();
+  shake = 0.2;
+  showTip('BUTTERED! The butter broke your fall. (Once per egg.)');
 }
 
 function fryEgg(pos) {
@@ -864,7 +914,8 @@ function showHatchCard() {
   ui('hatch-flavor').textContent = `From a ${shellName} egg. ` + (firstOfVersion ? `New ${shiny ? 'shiny ' : ''}find for your nest! ` : '') + creature.flavor;
   ui('hatch-time').textContent = fmtTime(runTime);
   ui('hatch-shell').textContent = Math.round(hatch.condition) + '%';
-  ui('hatch-luck').textContent = 'x' + luck.toFixed(1);
+  ui('hatch-luck').textContent = 'x' + luck.toFixed(1) + (hatch.tidy ? ' \u2605' : '');
+  ui('hatch-luck').title = hatch.tidy ? 'Bonus: no fences broken' : '';
   const last = levelIndex >= LEVELS.length - 1;
   ui('btn-next').textContent = curLevel.random ? 'New random course' : last ? 'Back to start' : 'Next course';
   show('scr-hatch');
@@ -889,7 +940,7 @@ function renderLevelList() {
 function startLevel(i) {
   const lvl = typeof i === 'number' ? LEVELS[i] : i;
   audio.unlock();
-  if (lvl !== curLevel || !physics) buildCourse(lvl);
+  if (lvl !== curLevel || !physics || course?.dirty) buildCourse(lvl);
   else { // reset movers
     simTime = 0;
   }
@@ -909,6 +960,7 @@ function startLevel(i) {
 
 function toMenu() {
   state = 'menu';
+  if (course) course.dirty = true;
   keepAwake(false);
   refreshTiltUi();
   input.enabled = false;
@@ -1173,7 +1225,7 @@ requestAnimationFrame(frame);
 // test hook (used by automated checks; harmless in play)
 window.__fe = {
   get state() { return state; }, get egg() { return egg; }, get course() { return course; }, get runTime() { return runTime; },
-  get hatch() { return hatch; }, get camYaw() { return camYaw; },
+  get hatch() { return hatch; }, get camYaw() { return camYaw; }, get walls() { return walls; }, get friedCount() { return friedTrail.length + (splat?.fried ? 1 : 0); },
   startLevel, toMenu, input, LEVELS, randomLevel,
   teleport(x, y, z) { egg.body.setTranslation({ x, y, z }, true); egg.body.setLinvel({ x: 0, y: 0, z: 0 }, true); },
 };

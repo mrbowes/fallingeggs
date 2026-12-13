@@ -102,7 +102,7 @@ export function buildScenery(group, course, season, seed) {
         g.add(fl);
       }
     }
-    g.position.set(c.x + Math.cos(a) * R, c.y - size.y * 0.3 + (r() - 0.5) * size.y * 1.2, c.z + Math.sin(a) * R);
+    g.position.set(c.x + Math.cos(a) * R, Math.max(course.pan.y + 16 + rad * 1.6, c.y - size.y * 0.3 + (r() - 0.5) * size.y * 1.2), c.z + Math.sin(a) * R);
     group.add(g);
     anim.push({ o: g, y0: g.position.y, ph: r() * 6, amp: 0.4 + r() * 0.6 });
   }
@@ -121,13 +121,21 @@ export function buildScenery(group, course, season, seed) {
     anim.push({ o: g, drift: 0.3 + r() * 0.5, x0: g.position.x, ph: r() * 100 });
   }
   // The giant frying pan everything floats above. Fall off the course and you land in it.
-  const R = Math.max(size.x, size.z) * 0.5 + 24;
-  course.pan = { x: c.x, z: c.z, y: course.killY, R };
-  group.add(buildPan(course.pan, course.spawn.heading, anim, r));
+  group.add(buildPan(course.pan, course.spawn.heading, anim, r, season));
   return anim;
 }
 
-function buildPan(pan, heading, anim, r) {
+function canvasTexture(w, h, draw, repeat) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.NearestFilter;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); }
+  return t;
+}
+const basic = (color, extra = {}) => new THREE.MeshBasicMaterial({ color, ...extra });
+
+function buildPan(pan, heading, anim, r, season) {
   const g = new THREE.Group();
   const iron = lam(0x34343c), ironLite = lam(0x5c5c68), ironDark = lam(0x22222a);
   const { R } = pan;
@@ -136,53 +144,224 @@ function buildPan(pan, heading, anim, r) {
   base.position.y = -1.3; g.add(base);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 72), new THREE.MeshPhongMaterial({ color: 0x45454f, shininess: 70, specular: 0x8a8a98, flatShading: true }));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; g.add(floor);
-  // a little oil sheen
   for (let i = 0; i < 9; i++) {
-    const o = new THREE.Mesh(new THREE.CircleGeometry(2 + r() * 6, 16), new THREE.MeshBasicMaterial({ color: 0xc8b878, transparent: true, opacity: 0.12, depthWrite: false }));
+    const o = new THREE.Mesh(new THREE.CircleGeometry(2 + r() * 6, 16), basic(0xc8b878, { transparent: true, opacity: 0.12, depthWrite: false }));
     o.rotation.x = -Math.PI / 2; const a = r() * 6.28, d = r() * R * 0.8;
     o.position.set(Math.cos(a) * d, 0.03, Math.sin(a) * d); g.add(o);
   }
-  // sloped wall and rolled lip
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(R + 3, R, 5, 72, 1, true), new THREE.MeshLambertMaterial({ color: 0x3a3a44, side: THREE.DoubleSide, flatShading: true }));
   wall.position.y = 2.5; g.add(wall);
   const lip = new THREE.Mesh(new THREE.TorusGeometry(R + 3, 0.7, 6, 72), ironLite);
   lip.rotation.x = Math.PI / 2; lip.position.y = 5; g.add(lip);
   // the long handle, pointing ahead of the start so it runs off toward the horizon
-  const hd = new THREE.Group();
-  const len = R * 1.5;
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(7, 2.2, len), iron);
-  bar.position.set(0, 0, len / 2); hd.add(bar);
-  const ridge = new THREE.Mesh(new THREE.BoxGeometry(3, 0.6, len - 6), ironLite);
-  ridge.position.set(0, 1.3, len / 2 + 1); hd.add(ridge);
-  const hole = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.9, 6, 16), iron);
-  hole.rotation.x = Math.PI / 2; hole.position.set(0, 0, len + 1.2); hd.add(hole);
-  const cap = new THREE.Mesh(new THREE.BoxGeometry(7, 2.2, 3), iron); cap.position.set(0, 0, len - 1.4); hd.add(cap);
-  for (const sx of [-2, 2]) { const rv = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.6, 8), ironLite); rv.position.set(sx, 1.4, 3); hd.add(rv); }
-  hd.rotation.y = heading; hd.position.set(Math.sin(heading) * (R + 2), 4, Math.cos(heading) * (R + 2));
-  hd.rotateX(-0.12);
-  g.add(hd);
-  // a pat of butter, melting
-  const bx = Math.sin(heading + 2.2) * R * 0.45, bz = Math.cos(heading + 2.2) * R * 0.45;
-  const puddle = new THREE.Mesh(new THREE.CircleGeometry(7, 20), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.55, depthWrite: false }));
+  if (!pan.customHandle) {
+    const hd = new THREE.Group();
+    const len = R * 1.5;
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(7, 2.2, len), iron); bar.position.set(0, 0, len / 2); hd.add(bar);
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(3, 0.6, len - 6), ironLite); ridge.position.set(0, 1.3, len / 2 + 1); hd.add(ridge);
+    const hole = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.9, 6, 16), iron); hole.rotation.x = Math.PI / 2; hole.position.set(0, 0, len + 1.2); hd.add(hole);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(7, 2.2, 3), iron); cap.position.set(0, 0, len - 1.4); hd.add(cap);
+    for (const sx of [-2, 2]) { const rv = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.6, 8), ironLite); rv.position.set(sx, 1.4, 3); hd.add(rv); }
+    hd.rotation.y = heading; hd.position.set(Math.sin(heading) * (R + 2), 4, Math.cos(heading) * (R + 2));
+    hd.rotateX(-0.12);
+    g.add(hd);
+  }
+  // a big pat of butter, melting. (Land on it and it saves you. Shh.)
+  const ba = heading + 2.2, bx = Math.sin(ba) * R * 0.45, bz = Math.cos(ba) * R * 0.45;
+  const puddle = new THREE.Mesh(new THREE.CircleGeometry(9, 20), basic(0xffe27a, { transparent: true, opacity: 0.55, depthWrite: false }));
   puddle.rotation.x = -Math.PI / 2; puddle.position.set(bx, 0.05, bz); g.add(puddle);
-  const butter = new THREE.Mesh(new THREE.BoxGeometry(6, 2.2, 4.2), lam(0xfff1a8, { emissive: 0x2a2400 }));
-  butter.position.set(bx, 1.0, bz); butter.rotation.y = 0.5; butter.rotation.z = 0.05; g.add(butter);
-  // steam: soft round puffs rising off the hot iron
-  const pc = document.createElement('canvas'); pc.width = pc.height = 64;
-  const pg = pc.getContext('2d'); const gr = pg.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  pg.fillStyle = gr; pg.fillRect(0, 0, 64, 64);
-  const puffTex = new THREE.CanvasTexture(pc);
-  for (let i = 0; i < 16; i++) {
+  const butter = new THREE.Mesh(new THREE.BoxGeometry(9, 2.4, 6.5), lam(0xfff1a8, { emissive: 0x2a2400 }));
+  butter.position.set(bx, 1.1, bz); butter.rotation.y = 0.5; g.add(butter);
+  pan.butter = { x: pan.x + bx, z: pan.z + bz, rot: 0.5, hx: 4.5, hz: 3.25, top: pan.y + 2.3, mesh: butter };
+  // steam
+  const puffTex = canvasTexture(64, 64, (c) => {
+    const gr = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
+  });
+  puffTex.magFilter = THREE.LinearFilter;
+  for (let i = 0; i < 14; i++) {
     const w = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, opacity: 0.3, depthWrite: false }));
     const a = r() * 6.28, d = r() * R * 0.85;
-    w.position.set(Math.cos(a) * d, 1 + r() * 10, Math.sin(a) * d);
-    w.scale.setScalar(4);
+    w.position.set(Math.cos(a) * d, 1 + r() * 6, Math.sin(a) * d);
     g.add(w);
-    anim.push({ o: w, steam: true, y0: 1, h: 12 + r() * 6, sp: 1.2 + r() * 1.5, base: 3 + r() * 3 });
+    anim.push({ o: w, steam: true, y0: 1, h: 6 + r() * 3, sp: 0.8 + r() * 1.0, base: 2 + r() * 2 });
   }
+  // what the pan sits on, and the horizon around it
+  ({ spring: kitchen, fall: kitchen, summer: barbecue, winter: campfire })[season](g, R, r, anim, heading, season);
+  if (season === 'fall') bacon(g, R, r, heading);
   g.position.set(pan.x, pan.y, pan.z);
   return g;
+}
+
+const TOP = -2.7; // where the pan's base sits, relative to the cooking surface
+
+function grate(g, R, y) {
+  const m = lam(0x1c1c21);
+  for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(R * 2.5, 0.9, 1.3), m); b.position.y = y; b.rotation.y = (k * Math.PI) / 4; g.add(b); }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(R * 1.05, 0.7, 4, 48), m); ring.rotation.x = Math.PI / 2; ring.position.y = y; g.add(ring);
+}
+function flames(g, anim, n, radius, y, cols, size) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const f = new THREE.Mesh(new THREE.ConeGeometry(size * 0.35, size, 5), basic(cols[i % cols.length], { fog: false }));
+    f.position.set(Math.cos(a) * radius, y + size / 2, Math.sin(a) * radius);
+    g.add(f);
+    anim.push({ o: f, flame: true, ph: Math.random() * 6 });
+  }
+}
+
+// Spring and fall: a giant stovetop on a tiled kitchen counter, a kettle, salt and pepper.
+function kitchen(g, R, r, anim, heading, season) {
+  const fall = season === 'fall';
+  const tile = canvasTexture(64, 64, (c) => {
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { c.fillStyle = (x + y) % 2 ? (fall ? '#e9c9a0' : '#cfe8f7') : '#fbf7ee'; c.fillRect(x * 32, y * 32, 32, 32); }
+    c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(0, 31, 64, 2); c.fillRect(31, 0, 2, 64);
+  }, 90);
+  const counter = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshLambertMaterial({ map: tile }));
+  counter.rotation.x = -Math.PI / 2; counter.position.y = TOP - 3.05; g.add(counter);
+  const stove = new THREE.Mesh(new THREE.BoxGeometry(R * 4.6, 3, R * 3.2), lam(fall ? 0x2e2a28 : 0xf3efe6));
+  const side = heading + Math.PI / 2;
+  stove.position.set(Math.sin(side) * R * 0.75, TOP - 1.55, Math.cos(side) * R * 0.75); stove.rotation.y = heading; g.add(stove);
+  grate(g, R, TOP - 0.45);
+  flames(g, anim, 30, R * 0.55, TOP - 0.2, [0x4aa3ff, 0x8fd3ff, 0x2f7fff], 3);
+  // kettle on the next burner
+  const kx = Math.sin(side) * R * 2.9, kz = Math.cos(side) * R * 2.9;
+  const kettle = new THREE.Group();
+  const col = fall ? 0xe07a2f : 0xe8493f;
+  const body = new THREE.Mesh(new THREE.SphereGeometry(R * 0.5, 18, 12), lam(col)); body.scale.y = 0.8; body.position.y = R * 0.38; kettle.add(body);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.22, R * 0.28, R * 0.08, 16), lam(col)); lid.position.y = R * 0.78; kettle.add(lid);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(R * 0.06, 8, 6), lam(0x2b2b2b)); knob.position.y = R * 0.85; kettle.add(knob);
+  const hdl = new THREE.Mesh(new THREE.TorusGeometry(R * 0.3, R * 0.035, 6, 16, Math.PI), lam(0x2b2b2b)); hdl.position.y = R * 0.78; kettle.add(hdl);
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.04, R * 0.1, R * 0.5, 8), lam(col)); spout.position.set(R * 0.5, R * 0.5, 0); spout.rotation.z = -0.9; kettle.add(spout);
+  kettle.position.set(kx, TOP - 3, kz); kettle.scale.setScalar(0.62); kettle.rotation.y = r() * 6; g.add(kettle);
+  // salt and pepper on the counter
+  const shaker = (col, ang, dist) => {
+    const s = new THREE.Group();
+    const h = R * 0.38, rad = R * 0.11;
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 1.08, h, 16), lam(col)); b.position.y = h / 2; s.add(b);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(rad * 1.02, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), lam(0xc9ced8)); cap.position.y = h; s.add(cap);
+    for (let i = 0; i < 5; i++) { const d = new THREE.Mesh(new THREE.CircleGeometry(rad * 0.1, 6), basic(0x222222)); d.position.set(Math.cos(i * 1.256) * rad * 0.4, h + rad * 0.92, Math.sin(i * 1.256) * rad * 0.4); d.rotation.x = -Math.PI / 2; s.add(d); }
+    s.position.set(Math.sin(ang) * dist, TOP - 3, Math.cos(ang) * dist);
+    g.add(s);
+  };
+  shaker(0xfbfbf8, heading + Math.PI * 0.72, R * 3.2);
+  shaker(0x3a3a3a, heading + Math.PI * 0.78, R * 3.35);
+  // a wooden spoon
+  const spoon = new THREE.Group();
+  const stick = new THREE.Mesh(new THREE.BoxGeometry(R * 0.09, R * 0.06, R * 1.6), lam(0xc98b55)); stick.position.z = R * 0.8; spoon.add(stick);
+  const bowl = new THREE.Mesh(new THREE.SphereGeometry(R * 0.22, 12, 8), lam(0xc98b55)); bowl.scale.set(1, 0.25, 1.4); spoon.add(bowl);
+  spoon.position.set(Math.sin(heading - 2) * R * 2.8, TOP - 2.9, Math.cos(heading - 2) * R * 2.3); spoon.rotation.y = heading + 0.6;
+  g.add(spoon);
+}
+
+function bacon(g, R, r, heading) {
+  const tex = canvasTexture(8, 64, (c) => {
+    const rows = ['#b8402a', '#f4c6b0', '#c84a3a', '#e88a7a', '#a8352a', '#f4c6b0', '#c84a3a'];
+    rows.forEach((col, i) => { c.fillStyle = col; c.fillRect(0, (i * 64) / rows.length, 8, 64 / rows.length + 1); });
+  });
+  tex.magFilter = THREE.LinearFilter;
+  for (let i = 0; i < 3; i++) {
+    const len = R * 0.55, wid = R * 0.11;
+    const geo = new THREE.PlaneGeometry(len, wid, 28, 1);
+    const pos = geo.attributes.position;
+    for (let k = 0; k < pos.count; k++) pos.setZ(k, Math.sin(pos.getX(k) / len * Math.PI * 5) * R * 0.02);
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }));
+    m.rotation.x = -Math.PI / 2; m.rotation.z = heading + 0.3 + i * 0.25;
+    const a = heading - 1.2 - i * 0.5, d = R * (0.35 + i * 0.12);
+    m.position.set(Math.sin(a) * d, 0.6, Math.cos(a) * d);
+    g.add(m);
+  }
+}
+
+// Summer: a beach barbecue. The pan sits on a red kettle grill over glowing coals.
+function barbecue(g, R, r, anim, heading) {
+  const bowlR = R * 1.12;
+  const bowl = new THREE.Mesh(new THREE.SphereGeometry(bowlR, 40, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xc8302a, side: THREE.DoubleSide, flatShading: true }));
+  bowl.position.y = TOP - 1; g.add(bowl);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(bowlR, 0.9, 6, 48), lam(0x2b2b2b)); rim.rotation.x = Math.PI / 2; rim.position.y = TOP - 1; g.add(rim);
+  grate(g, R, TOP - 0.45);
+  for (let i = 0; i < 60; i++) {
+    const a = r() * 6.28, d = R * (0.98 + r() * 0.1);
+    const hot = r() < 0.6;
+    const c = new THREE.Mesh(new THREE.IcosahedronGeometry(1.2 + r() * 1.4, 0), hot ? basic(r() < 0.5 ? 0xff7a1e : 0xffb03a, { fog: false }) : lam(0x3a2a20));
+    c.position.set(Math.cos(a) * d, TOP - 2.2 - r(), Math.sin(a) * d); g.add(c);
+    if (hot) anim.push({ o: c, flame: true, ph: r() * 6, glow: true });
+  }
+  const ground = TOP - bowlR - R * 0.6;
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2 + 0.3;
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.04, R * 0.04, R * 1.3, 8), lam(0x2b2b2b));
+    leg.position.set(Math.cos(a) * bowlR * 0.55, ground + R * 0.62, Math.sin(a) * bowlR * 0.55);
+    leg.rotation.z = Math.cos(a) * 0.25; leg.rotation.x = -Math.sin(a) * 0.25; g.add(leg);
+  }
+  const sand = new THREE.Mesh(new THREE.CircleGeometry(900, 40), lam(0xf2d79b)); sand.rotation.x = -Math.PI / 2; sand.position.y = ground; g.add(sand);
+  const sea = new THREE.Mesh(new THREE.RingGeometry(R * 3.6, 900, 48), lam(0x3fa9e8)); sea.rotation.x = -Math.PI / 2; sea.position.y = ground + 0.2; g.add(sea);
+  // beach umbrella, ball, cooler and a surfboard
+  const ua = heading + 2.4, ud = R * 2.2;
+  const um = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.03, R * 0.03, R * 1.4, 8), lam(0xffffff)); pole.position.y = R * 0.7; um.add(pole);
+  const stripes = canvasTexture(64, 8, (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#ffffff' : '#ff6b6b'; c.fillRect(i * 8, 0, 8, 8); } });
+  const canopy = new THREE.Mesh(new THREE.ConeGeometry(R * 0.8, R * 0.35, 16, 1, true), new THREE.MeshLambertMaterial({ map: stripes, side: THREE.DoubleSide }));
+  canopy.position.y = R * 1.4; um.add(canopy);
+  um.position.set(Math.sin(ua) * ud, ground, Math.cos(ua) * ud); um.rotation.z = 0.12; g.add(um);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(R * 0.18, 12, 8), new THREE.MeshLambertMaterial({ map: stripes }));
+  ball.position.set(Math.sin(ua + 0.25) * ud * 0.95, ground + R * 0.18, Math.cos(ua + 0.25) * ud * 0.95); g.add(ball);
+  const cooler = new THREE.Mesh(new THREE.BoxGeometry(R * 0.5, R * 0.32, R * 0.32), lam(0x4aa3ff));
+  cooler.position.set(Math.sin(ua - 0.3) * ud, ground + R * 0.16, Math.cos(ua - 0.3) * ud); g.add(cooler);
+  const lidc = new THREE.Mesh(new THREE.BoxGeometry(R * 0.52, R * 0.07, R * 0.34), lam(0xffffff)); lidc.position.copy(cooler.position).add(new THREE.Vector3(0, R * 0.19, 0)); g.add(lidc);
+  const board = new THREE.Mesh(new THREE.CapsuleGeometry(R * 0.14, R * 0.9, 4, 10), lam(0xffd23c)); board.scale.z = 0.25;
+  board.position.set(Math.sin(heading - 2.3) * R * 2.4, ground + R * 0.55, Math.cos(heading - 2.3) * R * 2.4); board.rotation.z = 0.15; g.add(board);
+  for (let i = 0; i < 6; i++) {
+    const t = makeTree('palm', r, SEASONS.summer); t.scale.setScalar(R * 0.2);
+    const a = heading + 3.6 + i * 0.5, d = R * (2.8 + r());
+    t.position.set(Math.sin(a) * d, ground, Math.cos(a) * d); g.add(t);
+  }
+}
+
+// Winter: a skillet over a campfire in the snow, with a snowman watching.
+function campfire(g, R, r, anim, heading) {
+  const ground = TOP - R * 0.75;
+  const snow = new THREE.Mesh(new THREE.CircleGeometry(900, 40), lam(0xf4f8ff)); snow.rotation.x = -Math.PI / 2; snow.position.y = ground; g.add(snow);
+  const logM = lam(0x7a4a2c);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.07, R * 0.08, R * 1.15, 8), logM);
+    log.position.set(Math.cos(a) * R * 0.32, ground + R * 0.36, Math.sin(a) * R * 0.32);
+    log.lookAt(0, ground + R * 0.9, 0); log.rotateX(Math.PI / 2);
+    g.add(log);
+  }
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    const st = new THREE.Mesh(new THREE.IcosahedronGeometry(R * (0.09 + r() * 0.04), 0), lam(0x8a8a96));
+    st.position.set(Math.cos(a) * R * 0.85, ground + R * 0.05, Math.sin(a) * R * 0.85); g.add(st);
+  }
+  // flames licking up under the pan
+  const cols = [0xff7a1e, 0xffb03a, 0xffe066, 0xff5a1e];
+  for (let i = 0; i < 26; i++) {
+    const a = r() * 6.28, d = r() * R * 0.45, h = R * (0.25 + r() * 0.35);
+    const f = new THREE.Mesh(new THREE.ConeGeometry(h * 0.3, h, 5), basic(cols[i % 4], { fog: false }));
+    f.position.set(Math.cos(a) * d, TOP - h / 2 - 0.5, Math.sin(a) * d); g.add(f);
+    anim.push({ o: f, flame: true, ph: r() * 6 });
+  }
+  // snowman
+  const sm = new THREE.Group(), white = lam(0xffffff);
+  [[0.42, 0.42], [0.32, 1.06], [0.24, 1.55]].forEach(([rr, y]) => { const b = new THREE.Mesh(new THREE.SphereGeometry(R * rr, 16, 12), white); b.position.y = R * y; sm.add(b); });
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(R * 0.05, R * 0.3, 8), lam(0xff8a1e)); nose.rotation.x = Math.PI / 2; nose.position.set(0, R * 1.55, R * 0.32); sm.add(nose);
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(R * 0.035, 6, 4), lam(0x1d1208)); e.position.set(sx * R * 0.08, R * 1.65, R * 0.21); sm.add(e); }
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.16, R * 0.16, R * 0.3, 14), lam(0x2b2b2b)); hat.position.y = R * 1.9; sm.add(hat);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.26, R * 0.26, R * 0.04, 14), lam(0x2b2b2b)); brim.position.y = R * 1.76; sm.add(brim);
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(R * 0.26, R * 0.06, 6, 16), lam(0xe8302f)); scarf.rotation.x = Math.PI / 2; scarf.position.y = R * 1.33; sm.add(scarf);
+  const sa = heading + 2.5;
+  sm.scale.setScalar(0.45);
+  sm.position.set(Math.sin(sa) * R * 3.0, ground, Math.cos(sa) * R * 3.0); sm.rotation.y = sa + Math.PI; g.add(sm);
+  for (let i = 0; i < 12; i++) {
+    const t = makeTree('pine', r, SEASONS.winter); t.scale.setScalar(R * (0.12 + r() * 0.08));
+    const a = r() * 6.28, d = R * (2.0 + r() * 1.6);
+    if (Math.abs(Math.atan2(Math.sin(a - heading), Math.cos(a - heading))) < 0.5) continue; // keep the handle's view clear
+    t.position.set(Math.sin(a) * d, ground, Math.cos(a) * d); g.add(t);
+  }
 }
 
 // Big set pieces that levels can ask for (lighthouse in the middle of a spiral, etc).

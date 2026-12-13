@@ -213,7 +213,7 @@ export const LEVELS = [
   },
   {
     id: 'sunny-side-down', name: 'Sunny Side Down', season: 'winter', par: 52,
-    blurb: 'The finale. Narrow, rail-free and full of moving parts.',
+    blurb: 'The finale. Moving parts galore, then down the pan handle to the nest.',
     build() {
       const b = new CourseBuilder({ w: 2.6, mat: 'stone', wallMat: 'stone' });
       b.start({ y: 90, mat: 'hay', w: 3.8 });
@@ -243,7 +243,8 @@ export const LEVELS = [
       b.tip('Double spatula. Wait for the gap.');
       b.pad({ len: 6, w: 6, mat: 'tile', walls: { L: true, R: true, back: 3.2, front: 3.2 } }).sweeper({ speed: -1.6, arms: 2 });
       b.straight({ len: 5, drop: 0.4, w: 3 });
-      b.finish({ mat: 'snow' });
+      // the big finish: down a chute to the pan's rim, then out along the handle to the nest
+      b.panFinish();
       return b.build();
     },
   },

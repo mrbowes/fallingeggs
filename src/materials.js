@@ -20,6 +20,8 @@ export const SURFACES = {
   sand:   { friction: 0.95, restitution: 0.02, hard: 0.26, color: 0xf2d79b, tex: 'sand' },
   leaves: { friction: 0.95, restitution: 0.02, hard: 0.18, color: 0xe0782f, tex: 'leaves' },
   snow:   { friction: 0.6,  restitution: 0.02, hard: 0.26, color: 0xf4f8ff, tex: 'snow' },
+  iron:   { friction: 0.6,  restitution: 0.12, hard: 1.1,  color: 0x34343c, tex: 'iron' },
+  mitt:   { friction: 0.95, restitution: 0.0,  hard: 0.1,  color: 0xd8443a, tex: 'mitt' },
   // soft walls for the early courses
   hedge:  { friction: 0.8,  restitution: 0.3,  hard: 0.3,  color: 0x3f9f45, tex: 'hedge' },
   haybale:{ friction: 0.9,  restitution: 0.15, hard: 0.3,  color: 0xe8c04f, tex: 'hay' },
@@ -174,6 +176,16 @@ const DRAW = {
       g.beginPath(); g.arc(r() * s, r() * s, 2 + r() * 3, 0, 7); g.fill();
     }
     speckle(g, 6, s, ['#ff9ccf', '#ffffff'], 1, r, 2, 2);
+  },
+  iron(g, s) {
+    const r = rng(41);
+    g.fillStyle = '#3a3a42'; g.fillRect(0, 0, s, s);
+    speckle(g, 160, s, ['#32323a', '#46464f', '#2c2c33', '#55555f'], 1, r, 2, 1);
+  },
+  mitt(g, s) {
+    g.fillStyle = '#d8443a'; g.fillRect(0, 0, s, s);
+    g.strokeStyle = '#b8332b'; g.lineWidth = 2;
+    for (let i = -s; i < s * 2; i += 12) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + s, s); g.stroke(); g.beginPath(); g.moveTo(i + s, 0); g.lineTo(i, s); g.stroke(); }
   },
   checker(g, s) {
     const n = 4, c = s / n;

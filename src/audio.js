@@ -102,6 +102,19 @@ export class Audio {
       default: this._tone(1500 * r, 0.08, 'square', v, 0, 2300); if (Math.random() < 0.5) this._tone(1600 * r, 0.07, 'square', v, 0.1, 2400);
     }
   }
+  wallHit(kind, broke) {
+    if (!this.ctx) return;
+    if (kind === 'wood') {
+      this._noiseHit(broke ? 0.25 : 0.08, broke ? 900 : 1400, 2, broke ? 0.7 : 0.35, 'bandpass');
+      this._tone(broke ? 160 : 240, broke ? 0.2 : 0.08, 'triangle', 0.25, 0, 90);
+      if (broke) for (let i = 0; i < 4; i++) this._noiseHit(0.04, 2500, 4, 0.3, 'bandpass', 0.05 + i * 0.04);
+    } else if (kind === 'snow') {
+      this._noiseHit(broke ? 0.35 : 0.12, 600, 0.7, broke ? 0.6 : 0.3, 'lowpass');
+    } else {
+      this._noiseHit(broke ? 0.3 : 0.1, 1800, 0.8, broke ? 0.5 : 0.25, 'bandpass');
+    }
+  }
+  butter() { if (this.ctx) { this._tone(300, 0.5, 'sine', 0.25, 0, 1400); [784, 988, 1319].forEach((f, i) => this._tone(f, 0.15, 'square', 0.1, 0.45 + i * 0.08)); } }
   sizzle() {
     if (!this.ctx) return;
     const c = this.ctx, t = c.currentTime;

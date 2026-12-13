@@ -230,8 +230,8 @@ export function buildCreature(id, { shiny = false, silhouette = false } = {}) {
 
 // Hatch odds depend on how well the egg was treated.
 // condition: 0..100 shell left. timeRatio: time / par (lower is better).
-export function rollHatch(condition, timeRatio, rand = Math.random) {
-  let luck = 1;
+export function rollHatch(condition, timeRatio, bonus = 0, rand = Math.random) {
+  let luck = 1 + bonus;
   if (condition >= 99.5) luck += 1.0; // pristine bonus
   else if (condition >= 85) luck += 0.5;
   else if (condition < 40) luck -= 0.35;
