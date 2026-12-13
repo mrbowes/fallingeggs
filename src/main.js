@@ -1197,12 +1197,15 @@ ui('rand-play').onclick = () => {
   startLevel(randomLevel(randSeed, randDiff));
 };
 ui('coop-back').onclick = () => { audio.click(); closeCoop(); };
+const soundBtn = () => (ui('btn-mute').textContent = `Sound: ${audio.soundLabel}`);
 ui('btn-mute').onclick = () => {
   audio.unlock();
-  audio.setMuted(!audio.muted);
-  ui('btn-mute').textContent = `Sound: ${audio.muted ? 'off' : 'on'}`;
+  audio.cycleSound();
+  soundBtn();
+  if (!audio.muted) { audio.click(); if (!audio.musicOn) audio.startMusic(audio.wantMusic || 1); }
 };
-ui('btn-mute').textContent = `Sound: ${audio.muted ? 'off' : 'on'}`;
+soundBtn();
+ui('version').textContent = `v${__APP_VERSION__}`;
 document.querySelectorAll('[data-back]').forEach((b) => (b.onclick = () => { audio.click(); show('scr-title'); }));
 ui('btn-pause').onclick = () => pause();
 ui('btn-resume').onclick = () => resume();
@@ -1227,7 +1230,7 @@ input.onKey = (code) => {
     hop();
   } else if (code === 'KeyM') {
     audio.setMuted(!audio.muted);
-    ui('btn-mute').textContent = `Sound: ${audio.muted ? 'off' : 'on'}`;
+    soundBtn();
   } else if (code === 'Enter' && state === 'menu' && document.activeElement === document.body) {
     startLevel(Math.min(save.unlocked - 1, LEVELS.length - 1));
   }
@@ -1246,6 +1249,6 @@ requestAnimationFrame(frame);
 window.__fe = {
   get state() { return state; }, get egg() { return egg; }, get course() { return course; }, get runTime() { return runTime; },
   get hatch() { return hatch; }, get camYaw() { return camYaw; }, get walls() { return walls; }, get friedCount() { return friedTrail.length + (splat?.fried ? 1 : 0); },
-  startLevel, toMenu, input, LEVELS, randomLevel,
+  startLevel, toMenu, input, LEVELS, randomLevel, audio,
   teleport(x, y, z) { egg.body.setTranslation({ x, y, z }, true); egg.body.setLinvel({ x: 0, y: 0, z: 0 }, true); },
 };

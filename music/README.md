@@ -32,3 +32,13 @@ The game transposes the same loop per course:
 5. Render as **WAV, 44.1 kHz, 24-bit**. Avoid MP3 for the master: MP3 adds a little silence at the start and end, which causes a click or gap when it loops.
 
 Commit the WAV to this folder, or send it over. The game can then play it with sample-accurate looping and a compressed copy for the web.
+
+## The recorded track in the game
+
+`public/music/theme-loop.flac` is the recorded loop (16 bars, 29.09 s). On the title screen, the Sound button cycles between **classic** (the built-in chiptune, the default), **new track** (this file) and **off**. The track is lossless FLAC, so it loops with no gap, and it only downloads when someone picks it. If a browser can't decode it, the game falls back to the classic tune.
+
+To replace it, render from Reaper as described above, then either:
+- render straight to **FLAC, 16-bit, 44.1 kHz** and save it over `public/music/theme-loop.flac`, or
+- send the WAV over and it can be converted.
+
+The current file had a 6 ms fade added to its last few milliseconds, because the original render starts silent while its end is still ringing. Rendering the *second* copy of the loop (see step 3) avoids needing that.

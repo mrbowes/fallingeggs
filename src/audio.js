@@ -6,6 +6,48 @@ export class Audio {
     this.muted = false;
     try { this.muted = localStorage.getItem('fallingeggs.muted') === '1'; } catch { /* storage unavailable */ }
     this.musicOn = false;
+    // music: 'synth' (the built-in chiptune, default) or 'track' (the recorded loop)
+    this.musicMode = 'synth';
+    try { this.musicMode = localStorage.getItem('fallingeggs.music') === 'track' ? 'track' : 'synth'; } catch { /* ignore */ }
+    this.trackUrl = new URL('music/theme-loop.flac', document.baseURI).href;
+  }
+
+  // Sound button cycles: classic music -> recorded track -> off -> classic
+  get soundLabel() { return this.muted ? 'off' : this.musicMode === 'track' ? 'new track' : 'classic'; }
+  cycleSound() {
+    if (this.muted) { this.setMuted(false); this.setMusicMode('synth'); }
+    else if (this.musicMode === 'synth') this.setMusicMode('track');
+    else { this.setMusicMode('synth'); this.setMuted(true); }
+  }
+  setMusicMode(m) {
+    if (m === this.musicMode) return;
+    this.musicMode = m;
+    try { localStorage.setItem('fallingeggs.music', m); } catch { /* ignore */ }
+    if (this.musicOn || this._track) { const root = this.wantMusic; this.stopMusic(); this.startMusic(root); }
+  }
+
+  // The recorded loop: fetched once, decoded, looped sample-accurately.
+  async _playTrack() {
+    try {
+      if (!this.trackBuf) {
+        if (!this._trackLoad) this._trackLoad = fetch(this.trackUrl).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+          .then((b) => new Promise((res, rej) => this.ctx.decodeAudioData(b, res, rej)));
+        this.trackBuf = await this._trackLoad;
+      }
+      if (this.musicMode !== 'track' || !this.musicOn || this._track) return;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.trackBuf; src.loop = true;
+      const g = this.ctx.createGain(); g.gain.value = 0;
+      g.gain.setTargetAtTime(1, this.ctx.currentTime, 0.25);
+      src.connect(g).connect(this.trackGain);
+      src.start();
+      this._track = { src, g };
+    } catch (e) {
+      // couldn't load or decode it: fall back to the built-in music
+      console.warn('Recorded music unavailable, using the classic tune.', e);
+      this._trackLoad = null;
+      if (this.musicMode === 'track' && this.musicOn) { this.musicOn = false; const m = this.musicMode; this.musicMode = 'synth'; this.startMusic(this.wantMusic); this.musicMode = m; }
+    }
   }
 
   unlock() {
@@ -17,6 +59,7 @@ export class Audio {
     this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.8; this.master.connect(c.destination);
     this.sfx = c.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.master);
     this.mus = c.createGain(); this.mus.gain.value = 0.16; this.mus.connect(this.master);
+    this.trackGain = c.createGain(); this.trackGain.gain.value = 0.7; this.trackGain.connect(this.master);
     // noise buffer
     const len = c.sampleRate * 2;
     this.noise = c.createBuffer(1, len, c.sampleRate);
@@ -152,6 +195,7 @@ export class Audio {
     this.wantMusic = root || 1;
     if (!this.ctx || this.musicOn) return;
     this.musicOn = true;
+    if (this.musicMode === 'track') { this._playTrack(); return; }
     const scale = [0, 2, 4, 7, 9, 12, 14, 16];
     const melody = [0, 2, 4, 2, 5, 4, 2, -1, 3, 4, 5, 7, 5, 4, 2, -1, 0, 2, 4, 5, 4, 2, 0, -1, 1, 2, 3, 2, 1, 0, -1, -1];
     const bass = [0, 0, 3, 3, 4, 4, 3, 3];
@@ -178,5 +222,11 @@ export class Audio {
     };
     tick();
   }
-  stopMusic() { this.musicOn = false; clearTimeout(this._musT); }
+  stopMusic() {
+    this.musicOn = false; clearTimeout(this._musT);
+    if (this._track) {
+      const { src, g } = this._track; this._track = null;
+      const t = this.ctx.currentTime; g.gain.setTargetAtTime(0, t, 0.08); try { src.stop(t + 0.4); } catch { /* already stopped */ }
+    }
+  }
 }
