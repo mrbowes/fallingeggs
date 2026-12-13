@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { SURFACES, surfaceMaterial, getTexture } from './materials.js';
 import { LEVELS } from './levels.js';
-import { EggVisual, Splat, eggHullPoints, rollShell, EGG_A } from './egg.js';
+import { EggVisual, Splat, eggHullPoints, rollShell, EGG_A, SHELLS } from './egg.js';
 import { CREATURES, RARITY, buildCreature, rollHatch } from './creatures.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
@@ -20,8 +20,9 @@ const damageFor = (v, hard) => Math.max(0, v * hard - SAFE_IMPACT) ** 2 * DAMAGE
 
 // ---------------- Save data ----------------
 const SAVE_KEY = 'fallingeggs.v1';
-let save = { unlocked: 1, best: {}, nest: {} };
+let save = { unlocked: 1, best: {}, nest: {}, log: [] };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = { ...save, ...s }; } catch { /* no storage */ }
+if (!Array.isArray(save.log)) save.log = [];
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* ignore */ } };
 
 // ---------------- Renderer & scene ----------------
@@ -567,6 +568,9 @@ function popEgg() {
   rec.count++; if (shiny) rec.shiny++;
   save.nest[key] = rec;
   const L = LEVELS[levelIndex];
+  // every hatch, so the Nest can show each version and where it came from
+  save.log.push({ id: key, shiny, course: L.id, shellType: egg.shell.id, shell: Math.round(h.condition), time: +runTime.toFixed(1), at: Date.now() });
+  if (save.log.length > 500) save.log.splice(0, save.log.length - 500);
   const prev = save.best[L.id];
   if (!prev || runTime < prev.time) save.best[L.id] = { time: runTime, shell: Math.max(prev?.shell ?? 0, h.condition) };
   else if (h.condition > (prev.shell ?? 0)) prev.shell = h.condition;
@@ -786,7 +790,7 @@ function addHudCrack(sev) {
 function showTip(text) { const t = ui('tip'); t.textContent = text; t.classList.add('on'); tipTimer = 5; audio.tip(); }
 function hideTip() { ui('tip').classList.remove('on'); tipTimer = 0; }
 
-const screens = ['scr-title', 'scr-how', 'scr-nest', 'scr-pause', 'scr-splat', 'scr-hatch'];
+const screens = ['scr-title', 'scr-how', 'scr-nest', 'scr-dex', 'scr-pause', 'scr-splat', 'scr-hatch'];
 function show(id) { screens.forEach((s) => ui(s).classList.toggle('hidden', s !== id)); }
 
 function showSplat(title, sub, delay) {
@@ -805,10 +809,12 @@ function showHatchCard() {
   const { creature, shiny, luck } = hatch.result;
   const r = ui('hatch-rarity');
   r.className = creature.rarity;
-  r.textContent = (shiny ? 'Shiny ' : '') + RARITY[creature.rarity].label;
+  r.textContent = RARITY[creature.rarity].label + (shiny ? ' \u00b7 Shiny' : '');
   ui('hatch-name').textContent = (shiny ? '★ ' : '') + creature.name + (shiny ? ' ★' : '');
   const rec = save.nest[creature.id];
-  ui('hatch-flavor').textContent = rec.count === 1 ? `New to your nest! ${creature.flavor}` : creature.flavor;
+  const firstOfVersion = shiny ? rec.shiny === 1 : rec.count - rec.shiny === 1;
+  const shellName = egg.shell.name.toLowerCase();
+  ui('hatch-flavor').textContent = `From a ${shellName} egg. ` + (firstOfVersion ? `New ${shiny ? 'shiny ' : ''}find for your nest! ` : '') + creature.flavor;
   ui('hatch-time').textContent = fmtTime(runTime);
   ui('hatch-shell').textContent = Math.round(hatch.condition) + '%';
   ui('hatch-luck').textContent = 'x' + luck.toFixed(1);
@@ -907,17 +913,47 @@ function thumb(id, shiny, locked) {
 function renderNest() {
   const found = CREATURES.filter((c) => save.nest[c.id]).length;
   const shinies = CREATURES.filter((c) => save.nest[c.id]?.shiny).length;
-  ui('nest-count').textContent = `${found} of ${CREATURES.length} hatched` + (shinies ? `, ${shinies} shiny` : '') + '. Better runs mean rarer hatches.';
+  ui('nest-count').textContent = `${found} of ${CREATURES.length} hatched` + (shinies ? `, ${shinies} shiny` : '') + '. Tap one to see every version you\u2019ve found.';
   ui('nest-grid').innerHTML = CREATURES.map((c) => {
     const rec = save.nest[c.id];
-    const locked = !rec;
-    return `<div class="card ${locked ? 'locked' : ''}">
-      ${rec ? `<span class="cnt">x${rec.count}</span>` : ''}
-      ${rec?.shiny ? '<span class="shiny">★</span>' : ''}
-      <img alt="${locked ? 'Unknown hatchling' : c.name}" src="${thumb(c.id, !!rec?.shiny, locked)}">
-      <div class="nm">${locked ? '???' : c.name}</div>
-      <div class="rr">${RARITY[c.rarity].label}</div></div>`;
+    if (!rec) {
+      return `<div class="card locked"><img alt="Unknown hatchling" src="${thumb(c.id, false, true)}">
+        <div class="nm">???</div><div class="rr">${RARITY[c.rarity].label}</div></div>`;
+    }
+    const normal = rec.count - rec.shiny;
+    return `<button class="card found" data-dex="${c.id}">
+      <img alt="${c.name}" src="${thumb(c.id, normal === 0, false)}">
+      <div class="nm">${c.name}</div><div class="rr">${RARITY[c.rarity].label}</div>
+      <div class="vers">${normal ? `<span>x${normal}</span>` : ''}${rec.shiny ? `<span class="sh">\u2605 x${rec.shiny}</span>` : ''}</div></button>`;
   }).join('');
+}
+
+const shellById = Object.fromEntries(SHELLS.map((s) => [s.id, s]));
+const courseById = Object.fromEntries(LEVELS.map((L) => [L.id, L]));
+function renderDex(id) {
+  const c = CREATURES.find((x) => x.id === id);
+  const rec = save.nest[id] ?? { count: 0, shiny: 0 };
+  const normal = rec.count - rec.shiny;
+  ui('dex-name').textContent = c.name;
+  ui('dex-rarity').textContent = RARITY[c.rarity].label;
+  ui('dex-rarity').className = 'tag ' + c.rarity;
+  ui('dex-flavor').textContent = c.flavor;
+  const tile = (shiny, n) => `<div class="ver ${n ? '' : 'locked'}">
+      <img alt="${n ? (shiny ? 'Shiny ' : '') + c.name : 'Not found yet'}" src="${thumb(id, shiny, !n)}">
+      <b>${shiny ? '\u2605 Shiny' : 'Normal'}</b><span>${n ? `Hatched x${n}` : 'Not found yet'}</span></div>`;
+  ui('dex-versions').innerHTML = tile(false, normal) + tile(true, rec.shiny);
+  const log = save.log.filter((e) => e.id === id).reverse();
+  const older = rec.count - log.length;
+  const rows = log.map((e) => {
+    const sh = shellById[e.shellType] ?? SHELLS[0];
+    const when = new Date(e.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return `<li><span class="sw" style="background:${sh.base}"></span>
+      <span class="what">${e.shiny ? '<b class="star">\u2605 Shiny</b>' : 'Normal'} from a ${sh.name.toLowerCase()} egg
+      <small>${courseById[e.course]?.name ?? 'Unknown course'} \u00b7 shell ${e.shell}% \u00b7 ${fmtTime(e.time)}</small></span>
+      <span class="when">${when}</span></li>`;
+  }).join('');
+  ui('dex-log').innerHTML = rows + (older > 0 ? `<li class="older">${older} earlier hatch${older > 1 ? 'es' : ''} from before the log existed.</li>` : '');
+  ui('dex-log-h').classList.toggle('hidden', !rec.count);
 }
 
 // ---------------- Phone tilt ----------------
@@ -967,6 +1003,11 @@ ui('level-list').addEventListener('click', (e) => {
 });
 ui('btn-how').onclick = () => { audio.unlock(); audio.click(); show('scr-how'); };
 ui('btn-nest').onclick = () => { audio.unlock(); audio.click(); renderNest(); show('scr-nest'); };
+ui('nest-grid').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-dex]');
+  if (b) { audio.click(); renderDex(b.dataset.dex); show('scr-dex'); ui('dex-back').focus(); }
+});
+ui('dex-back').onclick = () => { audio.click(); renderNest(); show('scr-nest'); };
 ui('btn-mute').onclick = () => {
   audio.unlock();
   audio.setMuted(!audio.muted);

@@ -36,7 +36,7 @@ Pushing to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`
 - **Surfaces:** grass, hay, stone, wood, ice (friction combines to the minimum), jelly (bouncy), cushions, rubber posts, metal pistons and spinning spatulas.
 - **Three courses:** *Coop Hill* (tutorial), *Crackle Canyon* and *Sunny Side Down*. Each unlocks the next.
 - **Hatching with skill-weighted RNG.** At the nest the egg wobbles, cracks and pops open. A clean shell and a time under par raise your "luck", which boosts rare and legendary odds. There are 13 hatchlings in 4 rarities, each with a shiny variant (1 in 20, or 1 in 8 for a pristine egg). Even the shell colour is rolled per run, from common white and brown up to a 1% golden egg.
-- **The Nest** collection screen, plus saved best times and shell percentages (localStorage).
+- **The Nest** collection screen. Tap a hatchling to see its normal and shiny versions side by side and a hatch log (course, shell colour, shell %, time). Best times and shell percentages (localStorage).
 - **Retro presentation:** about 400px internal resolution upscaled with crisp pixels, flat-shaded low-poly scenery and canvas-generated textures. The egg is smooth and physically shaded, so it stands out. Sound effects and a chiptune loop are all synthesised with WebAudio, with no assets.
 
 ## Code map
