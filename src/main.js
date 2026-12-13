@@ -6,6 +6,8 @@ import { EggVisual, Splat, eggHullPoints, rollShell, EGG_A, SHELLS } from './egg
 import { CREATURES, RARITY, buildCreature, rollHatch } from './creatures.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
+import { SEASONS, SEASON_ORDER, buildScenery, buildProp, Weather } from './seasons.js';
+import { Coop } from './coop.js';
 
 // ---------------- Tunables ----------------
 const G = 22;                                   // gravity (egg units / s^2)
@@ -97,6 +99,8 @@ const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpQ = new THREE.
 const levelGravity = new THREE.Vector3(0, -G, 0);
 const viewQ = new THREE.Quaternion();
 const decoAnim = [];
+let weather = null;
+let coop = null;
 
 // ---------------- Course building ----------------
 function boxGeometry(hx, hy, hz) {
@@ -135,18 +139,25 @@ function buildCourse(index) {
   levelIndex = index;
   const L = LEVELS[index];
   course = L.build();
-  scene.background = skyTexture(L.sky);
-  scene.fog = new THREE.Fog(L.fog, 45, 150);
+  const S = SEASONS[L.season];
+  scene.background = skyTexture(S.sky);
+  scene.fog = new THREE.Fog(S.fog, 45, 150);
+  hemi.color.setHex(S.hemi[0]); hemi.groundColor.setHex(S.hemi[1]); hemi.intensity = S.hemi[2];
+  sun.color.setHex(S.sun[0]); sun.intensity = S.sun[1];
+  weather?.dispose();
+  weather = new Weather(scene, L.season);
 
   physics = new RAPIER.World({ x: 0, y: -G, z: 0 });
   physics.timestep = DT;
   const fixed = physics.createRigidBody(RAPIER.RigidBodyDesc.fixed());
 
   for (const b of course.boxes) {
-    const d = colliderFor(RAPIER.ColliderDesc.cuboid(b.half.x, b.half.y, b.half.z), b.surf)
-      .setTranslation(b.pos.x, b.pos.y, b.pos.z).setRotation(b.quat);
-    const col = physics.createCollider(d, fixed);
-    colliderSurf.set(col.handle, b.surf);
+    if (!b.visualOnly) {
+      const d = colliderFor(RAPIER.ColliderDesc.cuboid(b.half.x, b.half.y, b.half.z), b.surf)
+        .setTranslation(b.pos.x, b.pos.y, b.pos.z).setRotation(b.quat);
+      const col = physics.createCollider(d, fixed);
+      colliderSurf.set(col.handle, b.surf);
+    }
     const m = new THREE.Mesh(boxGeometry(b.half.x, b.half.y, b.half.z), surfaceMaterial(b.surf));
     m.position.copy(b.pos); m.quaternion.copy(b.quat);
     m.castShadow = true; m.receiveShadow = true;
@@ -166,13 +177,18 @@ function buildCourse(index) {
       let d, m;
       if (p.type === 'box') {
         d = RAPIER.ColliderDesc.cuboid(p.half.x, p.half.y, p.half.z);
-        m = new THREE.Mesh(boxGeometry(p.half.x, p.half.y, p.half.z), surfaceMaterial(p.surf));
+        m = p.look ? lookMesh(p) : new THREE.Mesh(boxGeometry(p.half.x, p.half.y, p.half.z), surfaceMaterial(p.surf));
+      } else if (p.type === 'ball') {
+        d = RAPIER.ColliderDesc.ball(p.r);
+        m = new THREE.Mesh(new THREE.IcosahedronGeometry(p.r, 1), p.surf === 'rubber' ? new THREE.MeshLambertMaterial({ color: 0xff6b6b, flatShading: true }) : surfaceMaterial(p.surf));
       } else {
         d = RAPIER.ColliderDesc.cylinder(p.hh, p.r);
         m = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r, p.hh * 2, 12), surfaceMaterial(p.surf));
       }
-      colliderFor(d, p.surf).setTranslation(p.pos.x, p.pos.y, p.pos.z).setRotation(p.quat);
-      colliderSurf.set(physics.createCollider(d, body).handle, p.surf);
+      if (!p.visualOnly) {
+        colliderFor(d, p.surf).setTranslation(p.pos.x, p.pos.y, p.pos.z).setRotation(p.quat);
+        colliderSurf.set(physics.createCollider(d, body).handle, p.surf);
+      }
       m.position.copy(p.pos); m.quaternion.copy(p.quat); m.castShadow = m.receiveShadow = true;
       grp.add(m);
     }
@@ -180,7 +196,8 @@ function buildCourse(index) {
     movers.push({ ...mv, body, grp });
   }
   buildFinish(course.finish);
-  buildScenery(index);
+  decoAnim.push(...buildScenery(world3, course, L.season, 100 + index * 31));
+  for (const pr of course.props) world3.add(buildProp(pr.type, pr, L.season));
   ring.visible = false;
   world3.add(ring);
 }
@@ -220,62 +237,27 @@ function buildFinish(f) {
   world3.add(nest);
 }
 
-function seeded(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
-
-function buildScenery(index) {
-  const r = seeded(100 + index * 31);
-  const box3 = new THREE.Box3();
-  for (const b of course.boxes) box3.expandByPoint(b.pos);
-  const c = box3.getCenter(new THREE.Vector3());
-  const size = box3.getSize(new THREE.Vector3());
-  const grass = new THREE.MeshLambertMaterial({ color: 0x7ad66f, flatShading: true });
-  const dirt = new THREE.MeshLambertMaterial({ color: 0xb5835a, flatShading: true });
-  const leaf = [0x4fbf5a, 0x63d36a, 0xff9ccf, 0xffc93c].map((col) => new THREE.MeshLambertMaterial({ color: col, flatShading: true }));
-  const trunk = new THREE.MeshLambertMaterial({ color: 0x8a5a2a });
-  const cloudM = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, emissive: 0x404448 });
-
-  // floating islands around the course
-  for (let i = 0; i < 16; i++) {
-    const R = Math.max(size.x, size.z) * 0.5 + 14 + r() * 30;
-    const a = r() * Math.PI * 2;
-    const rad = 2 + r() * 4;
-    const g = new THREE.Group();
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 0.92, 0.8, 9), grass);
-    const under = new THREE.Mesh(new THREE.ConeGeometry(rad * 0.92, rad * 1.6, 9), dirt);
-    under.rotation.x = Math.PI; under.position.y = -0.4 - rad * 0.8;
-    g.add(top, under);
-    const trees = 1 + ((r() * 3) | 0);
-    for (let t = 0; t < trees; t++) {
-      const tr = new THREE.Group();
-      const tk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 1.2, 6), trunk); tk.position.y = 0.9;
-      const lf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8 + r() * 0.5, 0), leaf[(r() * leaf.length) | 0]); lf.position.y = 2;
-      tr.add(tk, lf);
-      tr.position.set((r() - 0.5) * rad, 0, (r() - 0.5) * rad);
-      g.add(tr);
+// Custom looks for mover parts (the collider stays a simple box).
+function lookMesh(p) {
+  const g = new THREE.Group();
+  if (p.look === 'glove') {
+    const red = new THREE.MeshLambertMaterial({ color: 0xe8493f, flatShading: true });
+    const fist = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), red);
+    fist.scale.set(0.9, 0.95, 1.05); fist.position.x = -p.side * 0.02;
+    const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), red); thumb.position.set(0, 0.2, 0.3);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.22, 10), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+    cuff.rotation.z = Math.PI / 2; cuff.position.x = p.side * 0.32;
+    g.add(fist, thumb, cuff);
+  } else if (p.look === 'spring') {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, p.half.x * 2, 8), new THREE.MeshLambertMaterial({ color: 0x9aa7b8 }));
+    m.rotation.z = Math.PI / 2; g.add(m);
+    for (let i = 0; i < Math.floor(p.half.x * 4); i++) {
+      const c = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 4, 8), new THREE.MeshLambertMaterial({ color: 0xffd23c }));
+      c.rotation.y = Math.PI / 2; c.position.x = -p.half.x + 0.25 + i * 0.25; g.add(c);
     }
-    g.position.set(c.x + Math.cos(a) * R, c.y - size.y * 0.3 + (r() - 0.5) * size.y * 1.2, c.z + Math.sin(a) * R);
-    world3.add(g);
-    decoAnim.push({ o: g, y0: g.position.y, ph: r() * 6, amp: 0.4 + r() * 0.6 });
   }
-  // clouds
-  for (let i = 0; i < 22; i++) {
-    const g = new THREE.Group();
-    const n = 3 + ((r() * 4) | 0);
-    for (let k = 0; k < n; k++) {
-      const s = new THREE.Mesh(new THREE.IcosahedronGeometry(1 + r() * 1.4, 0), cloudM);
-      s.position.set(k * 1.4 - n * 0.7, r() * 0.6, (r() - 0.5) * 1.2);
-      g.add(s);
-    }
-    const R = Math.max(size.x, size.z) * 0.6 + 6 + r() * 50;
-    const a = r() * Math.PI * 2;
-    g.position.set(c.x + Math.cos(a) * R, box3.min.y - 8 + r() * (size.y + 30), c.z + Math.sin(a) * R);
-    world3.add(g);
-    decoAnim.push({ o: g, drift: 0.3 + r() * 0.5, x0: g.position.x, ph: r() * 100 });
-  }
-  // sea of clouds far below
-  const sea = new THREE.Mesh(new THREE.CircleGeometry(400, 24), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x606870 }));
-  sea.rotation.x = -Math.PI / 2; sea.position.set(c.x, course.killY - 6, c.z);
-  world3.add(sea);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return g;
 }
 
 // landing ring (danger indicator)
@@ -339,6 +321,20 @@ function stepPhysics() {
       const s = Math.sin((simTime / m.period) * Math.PI * 2 + m.phase) * m.amp;
       tmpV.copy(m.pos).addScaledVector(m.axis, s);
       m.body.setNextKinematicTranslation(tmpV);
+    } else if (m.kind === 'punch') {
+      // wind-up wiggle, fast punch, short hold, slow pull back, rest
+      const u = (((simTime / m.period) + m.phase) % 1 + 1) % 1;
+      let e = 0;
+      if (u < 0.12) e = -0.04 * Math.sin(u / 0.12 * Math.PI * 4);
+      else if (u < 0.28) { const k = (u - 0.12) / 0.16; e = 1 - (1 - k) * (1 - k); }
+      else if (u < 0.4) e = 1;
+      else if (u < 0.75) e = 1 - (u - 0.4) / 0.35;
+      tmpV.copy(m.pos).addScaledVector(m.axis, Math.max(0, e) * m.reach + Math.min(0, e));
+      m.body.setNextKinematicTranslation(tmpV);
+    } else if (m.kind === 'pendulum') {
+      const a = Math.sin((simTime / m.period) * Math.PI * 2 + m.phase) * m.amp;
+      tmpQ.copy(m.quat).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), a));
+      m.body.setNextKinematicRotation(tmpQ);
     }
   }
   physics.gravity = { x: levelGravity.x, y: levelGravity.y, z: levelGravity.z };
@@ -591,6 +587,7 @@ function frame(now) {
   input.update();
 
   if (state === 'paused') { renderer.render(scene, camera); return; }
+  if (state === 'coop') { coop.update(dt); renderer.render(coop.scene, coop.camera); return; }
 
   // tilt (only while actually playing)
   const playing = state === 'play';
@@ -699,6 +696,8 @@ function frame(now) {
   sun.position.copy(pivotView).addScaledVector(SUN_DIR, 30);
   sun.target.position.copy(pivotView);
 
+  weather?.update(dt, camera.position);
+
   // scenery bob
   const tt = now / 1000;
   for (const d of decoAnim) {
@@ -790,7 +789,7 @@ function addHudCrack(sev) {
 function showTip(text) { const t = ui('tip'); t.textContent = text; t.classList.add('on'); tipTimer = 5; audio.tip(); }
 function hideTip() { ui('tip').classList.remove('on'); tipTimer = 0; }
 
-const screens = ['scr-title', 'scr-how', 'scr-nest', 'scr-dex', 'scr-pause', 'scr-splat', 'scr-hatch'];
+const screens = ['scr-title', 'scr-how', 'scr-nest', 'scr-dex', 'scr-coop', 'scr-pause', 'scr-splat', 'scr-hatch'];
 function show(id) { screens.forEach((s) => ui(s).classList.toggle('hidden', s !== id)); }
 
 function showSplat(title, sub, delay) {
@@ -825,13 +824,16 @@ function showHatchCard() {
 }
 
 function renderLevelList() {
+  let lastSeason = null;
   ui('level-list').innerHTML = LEVELS.map((L, i) => {
     const b = save.best[L.id];
     const locked = i >= save.unlocked;
     const best = b ? `Best ${fmtTime(b.time)}<br>Shell ${Math.round(b.shell)}%` : `Par ${fmtTime(L.par)}`;
-    return `<button class="lvl" data-level="${i}" ${locked ? 'disabled' : ''}>
+    const head = L.season !== lastSeason ? `<div class="season-h ${L.season}">${SEASONS[L.season].label}</div>` : '';
+    lastSeason = L.season;
+    return `${head}<button class="lvl ${L.season}" data-level="${i}" ${locked ? 'disabled' : ''}>
       <span class="n">${locked ? '?' : i + 1}</span>
-      <span>${L.name}<small>${locked ? 'Finish the last course to unlock' : L.blurb}</small></span>
+      <span>${L.name}<small>${locked ? 'Finish the previous course to unlock' : L.blurb}</small></span>
       <span class="best">${locked ? '' : best}</span></button>`;
   }).join('');
 }
@@ -1008,6 +1010,30 @@ ui('nest-grid').addEventListener('click', (e) => {
   if (b) { audio.click(); renderDex(b.dataset.dex); show('scr-dex'); ui('dex-back').focus(); }
 });
 ui('dex-back').onclick = () => { audio.click(); renderNest(); show('scr-nest'); };
+
+function openCoop() {
+  audio.unlock(); audio.click();
+  if (!coop) coop = new Coop(renderer, audio, input);
+  const n = coop.open(save);
+  state = 'coop';
+  ui('coop-count').textContent = n
+    ? `${n} hatchling${n === 1 ? '' : 's'} and Mother Hen`
+    : 'Just Mother Hen so far. Hatch eggs to fill it!';
+  const hint = ui('coop-hint'); hint.style.opacity = 1;
+  clearTimeout(openCoop.t); openCoop.t = setTimeout(() => (hint.style.opacity = 0), 5000);
+  show('scr-coop');
+  audio.stopMusic(); audio.startMusic(5);
+}
+function closeCoop() {
+  if (state !== 'coop') return;
+  coop.close();
+  state = 'menu';
+  last = performance.now();
+  audio.stopMusic();
+  renderNest(); show('scr-nest');
+}
+ui('btn-coop').onclick = openCoop;
+ui('coop-back').onclick = () => { audio.click(); closeCoop(); };
 ui('btn-mute').onclick = () => {
   audio.unlock();
   audio.setMuted(!audio.muted);
@@ -1028,6 +1054,7 @@ ui('btn-next').onclick = () => {
 
 input.onKey = (code) => {
   audio.unlock();
+  if (code === 'Escape' && state === 'coop') { closeCoop(); return; }
   if (code === 'Escape' || code === 'KeyP') {
     if (state === 'play') pause(); else if (state === 'paused') resume();
   } else if (code === 'KeyR') {

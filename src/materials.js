@@ -13,6 +13,16 @@ export const SURFACES = {
   metal:  { friction: 0.45, restitution: 0.2,  hard: 1.15, color: 0x9aa7b8, tex: 'metal' },
   rubber: { friction: 0.9,  restitution: 0.55, hard: 0.3,  color: 0x4aa3ff, tex: 'rubber' },
   tile:   { friction: 0.7,  restitution: 0.15, hard: 1.0,  color: 0xffffff, tex: 'tile' },
+  // seasonal ground
+  meadow: { friction: 0.85, restitution: 0.08, hard: 0.55, color: 0x4fbf4a, tex: 'meadow' },
+  autumn: { friction: 0.85, restitution: 0.08, hard: 0.55, color: 0xc9a24a, tex: 'autumn' },
+  // soft landings
+  sand:   { friction: 0.95, restitution: 0.02, hard: 0.26, color: 0xf2d79b, tex: 'sand' },
+  leaves: { friction: 0.95, restitution: 0.02, hard: 0.18, color: 0xe0782f, tex: 'leaves' },
+  snow:   { friction: 0.6,  restitution: 0.02, hard: 0.26, color: 0xf4f8ff, tex: 'snow' },
+  // soft walls for the early courses
+  hedge:  { friction: 0.8,  restitution: 0.3,  hard: 0.3,  color: 0x3f9f45, tex: 'hedge' },
+  haybale:{ friction: 0.9,  restitution: 0.15, hard: 0.3,  color: 0xe8c04f, tex: 'hay' },
 };
 
 const texCache = {};
@@ -122,6 +132,48 @@ const DRAW = {
       g.fillStyle = (x + y) % 2 ? '#ff6b6b' : '#fff6e0';
       g.fillRect(x * c, y * c, c, c);
     }
+  },
+  meadow(g, s) {
+    const r = rng(17);
+    g.fillStyle = '#4fbf4a'; g.fillRect(0, 0, s, s);
+    speckle(g, 260, s, ['#43ad40', '#62cc55', '#3c9e3a', '#7fd96a'], 1, r, 1, 2);
+    speckle(g, 5, s, ['#ffd84a', '#ffffff'], 1, r, 2, 2);
+  },
+  autumn(g, s) {
+    const r = rng(19);
+    g.fillStyle = '#c9a24a'; g.fillRect(0, 0, s, s);
+    speckle(g, 220, s, ['#b88f3c', '#d8b45c', '#a8823a', '#9fae4a'], 1, r, 1, 2);
+    speckle(g, 26, s, ['#e0602a', '#f0a030', '#c03a28', '#8a4a20'], 1, r, 2, 2);
+  },
+  sand(g, s) {
+    const r = rng(23);
+    g.fillStyle = '#f2d79b'; g.fillRect(0, 0, s, s);
+    speckle(g, 300, s, ['#e6c885', '#fbe6b5', '#d9b878', '#ffffff'], 1, r);
+    g.strokeStyle = 'rgba(200,160,90,.35)';
+    for (let y = 6; y < s; y += 12) { g.beginPath(); for (let x = 0; x <= s; x += 4) g.lineTo(x, y + Math.sin(x / 6) * 2); g.stroke(); }
+  },
+  leaves(g, s) {
+    const r = rng(29);
+    g.fillStyle = '#c8602a'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 70; i++) {
+      g.fillStyle = ['#e0782f', '#f2a23a', '#b8402a', '#d9902a', '#8a4a20', '#f5c04a'][(r() * 6) | 0];
+      g.beginPath(); g.ellipse(r() * s, r() * s, 2 + r() * 3, 1 + r() * 2, r() * 3, 0, 7); g.fill();
+    }
+  },
+  snow(g, s) {
+    const r = rng(31);
+    g.fillStyle = '#f4f8ff'; g.fillRect(0, 0, s, s);
+    speckle(g, 140, s, ['#e2ecfa', '#ffffff', '#d6e3f5'], 1, r, 2, 1);
+    speckle(g, 12, s, ['#cfe0f7'], 1, r, 3, 2);
+  },
+  hedge(g, s) {
+    const r = rng(37);
+    g.fillStyle = '#3f9f45'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 90; i++) {
+      g.fillStyle = ['#358a3b', '#4db352', '#2f7d35', '#5cc25f'][(r() * 4) | 0];
+      g.beginPath(); g.arc(r() * s, r() * s, 2 + r() * 3, 0, 7); g.fill();
+    }
+    speckle(g, 6, s, ['#ff9ccf', '#ffffff'], 1, r, 2, 2);
   },
   checker(g, s) {
     const n = 4, c = s / n;

@@ -45,6 +45,18 @@ function body(g, color, belly) {
 }
 
 const BUILD = {
+  // Mother Hen lives in the coop (not a hatchling).
+  hen(g) {
+    sph(g, 0.34, 0xfbf6ec, [0, 0.36, -0.04], [1, 0.95, 1.15]);
+    sph(g, 0.2, 0xfbf6ec, [0, 0.72, 0.16]);
+    eyes(g, 0.77, 0.3, 0.1, 0.04);
+    cone(g, 0.05, 0.12, 0xffa21e, [0, 0.72, 0.37], [Math.PI / 2, 0, 0]);
+    for (let i = 0; i < 3; i++) sph(g, 0.06, 0xe8302f, [0, 0.92 + (i === 1 ? 0.03 : 0), 0.08 + i * 0.07]);
+    sph(g, 0.05, 0xe8302f, [0, 0.63, 0.33], [1, 1.4, 0.8]);
+    for (let i = 0; i < 3; i++) cone(g, 0.08, 0.3, 0xefe6d6, [0, 0.55 + i * 0.06, -0.42], [-0.9 - i * 0.25, 0, 0], {}, 6);
+    wings(g, 0xefe6d6, 0.38, 0.33, 0.18);
+    feet(g, 0xffa21e, 0.13);
+  },
   chick(g, c) {
     body(g, c.main ?? 0xffd93b);
     eyes(g, 0.67, 0.2); cheeks(g, 0.6, 0.19);

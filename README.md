@@ -34,8 +34,14 @@ Pushing to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`
 - **A crack system instead of instant death.** Every step compares the egg's change in velocity against gravity to measure impacts. Damage is `(impact × surface hardness − 4)² × 2.2`, so hay and cushions forgive almost anything while stone and metal punish. Cracks are drawn onto the shell where it was hit, and the HUD egg cracks with it.
 - **A landing ring.** A ray cast along gravity shows where you'll land, coloured by predicted damage: green is safe, yellow will crack, red will break (with a "Too high!" warning).
 - **Surfaces:** grass, hay, stone, wood, ice (friction combines to the minimum), jelly (bouncy), cushions, rubber posts, metal pistons and spinning spatulas.
-- **Three courses:** *Coop Hill* (tutorial), *Crackle Canyon* and *Sunny Side Down*. Each unlocks the next.
+- **Eight courses across four seasons**, easy to hard. Each season has its own sky, scenery, weather (petals, summer fluff, falling leaves, snow) and soft landing surface (hay, sand, leaf piles, snowbanks):
+  - Spring: *Coop Hill*, *Blossom Bend*. Wide paths, soft hedges, gentle curves.
+  - Summer: *Sunny Spiral* (a long spiral around a lighthouse), *Beach Hop* (ramp jumps, punching gloves).
+  - Fall: *Crackle Canyon*, *Harvest Swing*. Pendulums, leaf-pile drops, the spinning spatula.
+  - Winter: *Frosty Peaks*, *Sunny Side Down*. Ice, pistons, a frozen spiral and the finale.
+- **Obstacles:** rubber posts, punching gloves on a timer, swinging pendulums, sweepers and sliding pistons.
 - **Hatching with skill-weighted RNG.** At the nest the egg wobbles, cracks and pops open. A clean shell and a time under par raise your "luck", which boosts rare and legendary odds. There are 13 hatchlings in 4 rarities, each with a shiny variant (1 in 20, or 1 in 8 for a pristine egg). Even the shell colour is rolled per run, from common white and brown up to a 1% golden egg.
+- **The Coop:** a 3D farm where every hatchling you've collected (plus Mother Hen) wanders about. They peck, nap, chase each other, splash in the pond and chat with little squeaks. Drag to look around, pinch or scroll to zoom.
 - **The Nest** collection screen. Tap a hatchling to see its normal and shiny versions side by side and a hatch log (course, shell colour, shell %, time). Best times and shell percentages (localStorage).
 - **Retro presentation:** about 400px internal resolution upscaled with crisp pixels, flat-shaded low-poly scenery and canvas-generated textures. The egg is smooth and physically shaded, so it stands out. Sound effects and a chiptune loop are all synthesised with WebAudio, with no assets.
 
@@ -46,6 +52,8 @@ Pushing to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`
 | `src/main.js` | Game loop, physics stepping, tilt, camera, damage, hatching, UI wiring |
 | `src/builder.js` | `CourseBuilder`: a "turtle" that lays straights, turns, ledges, pads, pegs, pistons and sweepers |
 | `src/levels.js` | Course definitions (read these first to make new levels) |
+| `src/seasons.js` | Season looks, scenery, props and weather |
+| `src/coop.js` | The Coop farm scene and hatchling behaviour |
 | `src/egg.js` | Egg profile, physics hull, crack-texture painting, splat effect, hatch halves |
 | `src/creatures.js` | Hatchling models, rarity table and hatch roll |
 | `src/materials.js` | Surface physics values and procedural textures |
@@ -60,7 +68,9 @@ b.start({ y: 50, mat: 'hay' });
 b.straight({ len: 10, drop: 1.6 });
 b.turn('L');
 b.straight({ len: 14, drop: 1.4, mat: 'grass' }).peg({ x: 0.9, z: 4 });
-b.ledge({ fall: 1.6 }).pad({ len: 3.6, mat: 'cushion', walls: { L: true, R: true } });
+b.arc({ dir: 'R', angle: 90, radius: 6 });
+b.straight({ len: 12 }).punch({ z: 4, side: 'L' }).pendulum({ z: 8 });
+b.jump({ gap: 1.6, fall: 1.2 }).pad({ len: 6, mat: 'sand', walls: { L: true, R: true } });
 b.finish();
 ```
 

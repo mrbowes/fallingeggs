@@ -86,6 +86,23 @@ export class Audio {
   }
   tip() { if (this.ctx) { this._tone(1320, 0.08, 'square', 0.06); this._tone(1760, 0.1, 'square', 0.06, 0.07); } }
   hop() { if (this.ctx) { this._tone(300, 0.14, 'square', 0.1, 0, 700); this._noiseHit(0.05, 900, 2, 0.15); } }
+  // Coop voices: little chirps, honks and beeps, quieter with distance.
+  peep(id, vol = 1) {
+    if (!this.ctx) return;
+    const v = 0.07 * vol;
+    const r = 0.85 + Math.random() * 0.3;
+    switch (id) {
+      case 'hen': this._tone(420 * r, 0.12, 'square', v, 0, 300); this._tone(380 * r, 0.16, 'square', v, 0.14, 260); break;
+      case 'goose': case 'gosling': this._tone(260 * r, 0.22, 'sawtooth', v * 0.8, 0, 220); break;
+      case 'duckling': this._tone(520 * r, 0.12, 'sawtooth', v * 0.7, 0, 380); break;
+      case 'robo': this._tone(880, 0.07, 'square', v, 0); this._tone(660, 0.07, 'square', v, 0.09); break;
+      case 'dino': case 'dragon': this._noiseHit(0.25, 300 * r, 3, v * 3); this._tone(140 * r, 0.25, 'sawtooth', v, 0, 90); break;
+      case 'alien': this._tone(700 * r, 0.25, 'sine', v * 1.2, 0, 1400); break;
+      case 'turtle': case 'bunny': this._tone(900 * r, 0.05, 'sine', v * 0.6, 0); break;
+      default: this._tone(1500 * r, 0.08, 'square', v, 0, 2300); if (Math.random() < 0.5) this._tone(1600 * r, 0.07, 'square', v, 0.1, 2400);
+    }
+  }
+  splish() { if (this.ctx) this._noiseHit(0.18, 1800, 1.5, 0.08); }
   click() { if (this.ctx) this._tone(660, 0.06, 'square', 0.08); }
   wobble() { if (this.ctx) { this._noiseHit(0.05, 3000, 5, 0.2); this._tone(500 + Math.random() * 200, 0.06, 'triangle', 0.08); } }
   goal() {
@@ -115,7 +132,7 @@ export class Audio {
     const scale = [0, 2, 4, 7, 9, 12, 14, 16];
     const melody = [0, 2, 4, 2, 5, 4, 2, -1, 3, 4, 5, 7, 5, 4, 2, -1, 0, 2, 4, 5, 4, 2, 0, -1, 1, 2, 3, 2, 1, 0, -1, -1];
     const bass = [0, 0, 3, 3, 4, 4, 3, 3];
-    const base = 392 * Math.pow(2, ((this.wantMusic - 1) * 2) / 12);
+    const base = 392 * Math.pow(2, (((this.wantMusic - 1) % 5) * 2) / 12);
     const step = 60 / 132 / 2;
     let i = 0, next = this.ctx.currentTime + 0.1;
     const tick = () => {

@@ -28,6 +28,7 @@ export class CourseBuilder {
     this.finishZone = null;
     this.lowest = Infinity;
     this.path = []; // centre-line waypoints (handy for tests and future ghost/AI)
+    this.props = [];
   }
 
   fwd(h = this.h) { return new THREE.Vector3(Math.sin(h), 0, Math.cos(h)); }
@@ -91,18 +92,18 @@ export class CourseBuilder {
   }
 
   // Straight ramp. drop > 0 goes downhill.
-  straight({ len = 8, drop = 0, w = this.w, mat = this.mat, wallMat = this.wallMat, walls, wallH = this.wallH, bank = 0 } = {}) {
+  straight({ len = 8, drop = 0, w = this.w, mat = this.mat, wallMat = this.wallMat, walls, wallH = this.wallH, bank = 0, extend = 0.06 } = {}) {
     this.w = w;
     const pitch = Math.atan2(drop, len);
     const L = Math.hypot(len, drop);
     let q = this.frameQ(this.h, pitch);
     if (bank) q = q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), bank));
     const o = this.p.clone();
-    this.addBox(o, q, new THREE.Vector3(0, -THICK / 2, L / 2), new THREE.Vector3(w / 2, THICK / 2, L / 2 + 0.06), mat);
+    this.addBox(o, q, new THREE.Vector3(0, -THICK / 2, L / 2), new THREE.Vector3(w / 2, THICK / 2, L / 2 + extend), mat);
     const ws = this._walls(walls);
     const wh = (wallH + THICK) / 2, wy = (wallH - THICK) / 2;
-    if (ws.L) this.addBox(o, q, new THREE.Vector3(w / 2 + WALL_T / 2, wy, L / 2), new THREE.Vector3(WALL_T / 2, wh, L / 2 + 0.06), wallMat, { wall: true });
-    if (ws.R) this.addBox(o, q, new THREE.Vector3(-w / 2 - WALL_T / 2, wy, L / 2), new THREE.Vector3(WALL_T / 2, wh, L / 2 + 0.06), wallMat, { wall: true });
+    if (ws.L) this.addBox(o, q, new THREE.Vector3(w / 2 + WALL_T / 2, wy, L / 2), new THREE.Vector3(WALL_T / 2, wh, L / 2 + extend), wallMat, { wall: true });
+    if (ws.R) this.addBox(o, q, new THREE.Vector3(-w / 2 - WALL_T / 2, wy, L / 2), new THREE.Vector3(WALL_T / 2, wh, L / 2 + extend), wallMat, { wall: true });
     this._last = { o, q, len: L, w };
     this.p.addScaledVector(this.fwd(), len);
     this.p.y -= drop;
@@ -129,6 +130,69 @@ export class CourseBuilder {
     this.p.y -= fall;
     return this;
   }
+
+  // A jump: a short upward kicker, then a gap, landing `fall` lower. Follow it with a soft pad.
+  jump({ gap = 1.8, fall = 1, kick = 0.25, kickLen = 1.6, w = this.w, mat = this.mat, wallMat = this.wallMat, walls } = {}) {
+    this.straight({ len: kickLen, drop: -kick, w, mat, wallMat, walls });
+    this.path[this.path.length - 1].jump = true;
+    this.ledge({ gap, fall: fall + kick });
+    return this;
+  }
+
+  // Curved track built from short straight pieces. dir 'L' or 'R', angle in degrees.
+  arc({ radius = 6, angle = 90, dir = 'L', drop = 0, w = this.w, mat = this.mat, wallMat = this.wallMat, walls, wallH = this.wallH, step = 10, prop } = {}) {
+    const segs = Math.max(2, Math.ceil(Math.abs(angle) / step));
+    const dth = THREE.MathUtils.degToRad(angle / segs) * (dir === 'L' ? 1 : -1);
+    const chord = 2 * radius * Math.sin(Math.abs(dth) / 2);
+    const extend = (w / 2 + WALL_T) * Math.tan(Math.abs(dth) / 2) + 0.06;
+    const side = this.fwd(this.h + (dir === 'L' ? Math.PI / 2 : -Math.PI / 2));
+    const center = this.p.clone().addScaledVector(side, radius);
+    for (let i = 0; i < segs; i++) {
+      this.h += dth / 2;
+      this.straight({ len: chord, drop: drop / segs, w, mat, wallMat, walls, wallH, extend });
+      this.h += dth / 2;
+    }
+    if (prop) this.props.push({ type: prop, x: center.x, y: this.p.y - 4, z: center.z, h: center.y - this.p.y + 10 });
+    return this;
+  }
+  // A spiral is just a long arc. Keep `drop` per full turn above ~5 so the camera fits between loops.
+  spiral({ turns = 1.5, ...o } = {}) { return this.arc({ ...o, angle: 360 * turns }); }
+
+  // Boxing glove on a spring, punching across the last piece from one side at a set interval.
+  punch({ z, side = 'R', reach, period = 2.6, phase = 0, mat = 'rubber', h = 0.65 } = {}) {
+    const f = this._last;
+    const s = side === 'L' ? 1 : -1;
+    reach = reach ?? f.w - 1.3; // always leaves a gap wider than the egg against the far side
+    const housing = new THREE.Vector3(s * (f.w / 2 + 0.85), h / 2 + 0.05, z);
+    this.addBox(f.o, f.q, housing, new THREE.Vector3(0.55, 0.6, 0.6), 'metal', { wall: true });
+    const pos = this.toWorld(f.o, f.q, new THREE.Vector3(s * (f.w / 2 + 0.35), h / 2 + 0.02, z));
+    const axis = new THREE.Vector3(-s, 0, 0).applyQuaternion(f.q);
+    const arm = reach + 0.9;
+    const parts = [
+      { type: 'box', pos: new THREE.Vector3(0, 0, 0), quat: new THREE.Quaternion(), half: new THREE.Vector3(0.28, h / 2, 0.36), surf: mat, look: 'glove', side: s },
+      { type: 'box', pos: new THREE.Vector3(s * (arm / 2 + 0.2), 0, 0), quat: new THREE.Quaternion(), half: new THREE.Vector3(arm / 2, 0.07, 0.07), surf: 'metal', visualOnly: true, look: 'spring' },
+    ];
+    this.movers.push({ kind: 'punch', pos, quat: f.q.clone(), parts, axis, reach, period, phase });
+    return this;
+  }
+
+  // A ball on a rod swinging across the last piece. Its frame stands just outside the track.
+  pendulum({ z, height = 6.2, amp = 0.6, period = 3, phase = 0, r = 0.5, mat = 'rubber' } = {}) {
+    const f = this._last;
+    const pivot = this.toWorld(f.o, f.q, new THREE.Vector3(0, height, z));
+    const L = height - r - 0.12;
+    const parts = [
+      { type: 'box', pos: new THREE.Vector3(0, -L / 2, 0), quat: new THREE.Quaternion(), half: new THREE.Vector3(0.05, L / 2, 0.05), surf: 'metal', visualOnly: true },
+      { type: 'ball', pos: new THREE.Vector3(0, -L, 0), quat: new THREE.Quaternion(), r, surf: mat },
+    ];
+    this.movers.push({ kind: 'pendulum', pos: pivot, quat: f.q.clone(), parts, amp, period, phase });
+    // frame (visual only): two posts and a beam
+    const postX = f.w / 2 + 0.6;
+    for (const sx of [-1, 1]) this.addBox(f.o, f.q, new THREE.Vector3(sx * postX, height / 2 - 0.3, z), new THREE.Vector3(0.12, height / 2 + 0.3, 0.12), 'wood', { visualOnly: true });
+    this.addBox(f.o, f.q, new THREE.Vector3(0, height + 0.05, z), new THREE.Vector3(postX + 0.15, 0.12, 0.14), 'wood', { visualOnly: true });
+    return this;
+  }
+
 
   // Obstacles placed relative to the last piece (x across, z along its length).
   peg({ x = 0, z, r = 0.35, h = 1.0, mat = 'rubber' }) {
@@ -198,7 +262,7 @@ export class CourseBuilder {
   build() {
     return {
       boxes: this.boxes, cyls: this.cyls, movers: this.movers, tips: this.tips, decor: this.decor,
-      spawn: this.spawn, finish: this.finishZone, killY: this.lowest - 14, path: this.path,
+      spawn: this.spawn, finish: this.finishZone, killY: this.lowest - 14, path: this.path, props: this.props,
     };
   }
 }

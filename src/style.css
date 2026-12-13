@@ -215,3 +215,28 @@ h3 { font: 12px var(--pix); margin: 4px 0 10px; text-align: left; }
 #dex-log .when { font-size: 13px; opacity: .7; }
 #dex-log .star { color: #b07800; }
 .sw { width: 18px; height: 24px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; border: 2px solid var(--ink); }
+
+/* season groups on the title screen */
+#level-list { max-height: min(52vh, 560px); overflow: auto; padding: 2px 4px 6px; }
+.season-h { font: 11px var(--pix); text-align: left; margin: 10px 2px 2px; }
+.season-h.spring { color: #d0447f; } .season-h.summer { color: #c07800; }
+.season-h.fall { color: #b8401f; } .season-h.winter { color: #3a6fb0; }
+.lvl.spring .n { background: #ffc0dd; } .lvl.summer .n { background: #ffd23c; }
+.lvl.fall .n { background: #ff9e6b; } .lvl.winter .n { background: #cfe3ff; }
+
+/* coop */
+.coop-btn { width: 100%; margin-bottom: 16px; background: var(--leaf); }
+.coop-btn:hover { background: #7ad97a; }
+#scr-coop { align-items: start; justify-items: stretch; padding: 14px; }
+.coop-bar {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  background: var(--cream); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink); padding: 8px 8px 8px 16px;
+}
+.coop-bar b { font: 14px var(--pix); display: block; margin-bottom: 3px; }
+.coop-bar span { font-size: 15px; opacity: .8; }
+.coop-bar .btn { min-height: 44px; padding: 8px 16px; }
+#coop-hint {
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: calc(100% - 28px);
+  background: var(--ink); color: var(--cream); font-weight: 600; font-size: 15px; padding: 9px 14px; border-radius: 12px;
+  text-align: center; pointer-events: none; transition: opacity .6s;
+}
