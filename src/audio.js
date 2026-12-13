@@ -1,4 +1,4 @@
-// Tiny WebAudio synth: rolling rumble, knocks, cracks, splats, fanfares and a chiptune loop.
+// Tiny WebAudio synth: knocks, cracks, splats, fanfares and a chiptune loop.
 
 export class Audio {
   constructor() {
@@ -65,12 +65,7 @@ export class Audio {
     this.noise = c.createBuffer(1, len, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    // rolling rumble
-    this.rollSrc = c.createBufferSource(); this.rollSrc.buffer = this.noise; this.rollSrc.loop = true;
-    this.rollF = c.createBiquadFilter(); this.rollF.type = 'lowpass'; this.rollF.frequency.value = 200; this.rollF.Q.value = 3;
-    this.rollG = c.createGain(); this.rollG.gain.value = 0;
-    this.rollSrc.connect(this.rollF).connect(this.rollG).connect(this.sfx);
-    this.rollSrc.start();
+    // (No continuous rolling/wind noise. Save that sound for a real wind obstacle.)
     if (this.wantMusic) this.startMusic(this.wantMusic);
   }
 
@@ -80,13 +75,8 @@ export class Audio {
     if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.05);
   }
 
-  roll(speed, grounded, hard = 0.6) {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    const v = grounded ? Math.min(1, speed / 12) : 0;
-    this.rollG.gain.setTargetAtTime(v * 0.5, t, 0.05);
-    this.rollF.frequency.setTargetAtTime(120 + v * 500 + hard * 300, t, 0.05);
-  }
+  roll() { /* intentionally silent: the old rolling hiss sounded like wind */ }
+
 
   _noiseHit(dur, freq, q, gain, type = 'bandpass', when = 0) {
     const c = this.ctx, t = c.currentTime + when;
