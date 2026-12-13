@@ -8,6 +8,7 @@ import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { SEASONS, SEASON_ORDER, buildScenery, buildProp, Weather } from './seasons.js';
 import { Coop } from './coop.js';
+import { Coop2D } from './coop2d.js';
 import { DIFFS, randomLevel, newSeed, codeFor, parseCode } from './generator.js';
 
 // ---------------- Tunables ----------------
@@ -104,6 +105,9 @@ const viewQ = new THREE.Quaternion();
 const decoAnim = [];
 let weather = null;
 let coop = null;
+let coop2d = null;
+let coopView = '2d';
+try { coopView = localStorage.getItem('fallingeggs.coopView') || '2d'; } catch { /* ignore */ }
 
 // ---------------- Course building ----------------
 function boxGeometry(hx, hy, hz) {
@@ -598,7 +602,11 @@ function frame(now) {
   input.update();
 
   if (state === 'paused') { renderer.render(scene, camera); return; }
-  if (state === 'coop') { coop.update(dt); renderer.render(coop.scene, coop.camera); return; }
+  if (state === 'coop') {
+    if (coopView === '2d') { coop2d.update(dt); coop2d.render(); }
+    else { coop.update(dt); renderer.render(coop.scene, coop.camera); }
+    return;
+  }
 
   // tilt (only while actually playing)
   const playing = state === 'play';
@@ -1025,20 +1033,36 @@ ui('dex-back').onclick = () => { audio.click(); renderNest(); show('scr-nest'); 
 
 function openCoop() {
   audio.unlock(); audio.click();
-  if (!coop) coop = new Coop(renderer, audio, input);
-  const n = coop.open(save);
+  let n;
+  if (coopView === '2d') {
+    if (!coop2d) coop2d = new Coop2D(ui('coop2d'), audio, input);
+    n = coop2d.open(save);
+  } else {
+    if (!coop) coop = new Coop(renderer, audio, input);
+    coop2d?.close();
+    n = coop.open(save);
+  }
   state = 'coop';
+  ui('coop-view').textContent = coopView === '2d' ? '3D' : '2D';
+  ui('coop-view').setAttribute('aria-label', coopView === '2d' ? 'Switch to the 3D coop' : 'Switch to the 2D coop');
   ui('coop-count').textContent = n
     ? `${n} hatchling${n === 1 ? '' : 's'} and Mother Hen`
     : 'Just Mother Hen so far. Hatch eggs to fill it!';
   const hint = ui('coop-hint'); hint.style.opacity = 1;
+  hint.textContent = coopView === '2d' ? 'Drag to look around. Pinch or scroll to zoom.' : 'Drag to look around. Pinch or scroll to zoom. WASD to wander.';
   clearTimeout(openCoop.t); openCoop.t = setTimeout(() => (hint.style.opacity = 0), 5000);
   show('scr-coop');
-  audio.stopMusic(); audio.startMusic(5);
+  if (!audio.musicOn) audio.startMusic(5);
 }
+ui('coop-view').onclick = () => {
+  coopView = coopView === '2d' ? '3d' : '2d';
+  try { localStorage.setItem('fallingeggs.coopView', coopView); } catch { /* ignore */ }
+  if (coopView === '3d') coop2d?.close();
+  openCoop();
+};
 function closeCoop() {
   if (state !== 'coop') return;
-  coop.close();
+  coop?.close(); coop2d?.close();
   state = 'menu';
   last = performance.now();
   audio.stopMusic();

@@ -42,7 +42,7 @@ Pushing to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`
 - **Random courses** (Easy / Medium / Hard). A seeded generator strings together building blocks (curves, rail-free bridges, drops, jumps, gloves, pendulums, spatulas, pistons, ice, spirals). It follows fairness rules (run-ups before jumps, soft landings, gaps wider than the egg) and rejects any piece that would run into or pass too close above earlier track. Each course has a shareable code such as `M-48213`; the same code always builds the same course. See `src/generator.js`.
 - **Obstacles:** rubber posts, punching gloves on a timer, swinging pendulums, sweepers and sliding pistons.
 - **Hatching with skill-weighted RNG.** At the nest the egg wobbles, cracks and pops open. A clean shell and a time under par raise your "luck", which boosts rare and legendary odds. There are 13 hatchlings in 4 rarities, each with a shiny variant (1 in 20, or 1 in 8 for a pristine egg). Even the shell colour is rolled per run, from common white and brown up to a 1% golden egg.
-- **The Coop:** a 3D farm where every hatchling you've collected (plus Mother Hen) wanders about. They peck, nap, chase each other, splash in the pond and chat with little squeaks. Drag to look around, pinch or scroll to zoom.
+- **The Coop:** a top-down pixel-art farm (with a 3D version one tap away) where every hatchling you've collected (plus Mother Hen) wanders about. They peck, nap, chase each other, splash in the pond and chat with little squeaks. Drag to look around, pinch or scroll to zoom.
 - **The Nest** collection screen. Tap a hatchling to see its normal and shiny versions side by side and a hatch log (course, shell colour, shell %, time). Best times and shell percentages (localStorage).
 - **Retro presentation:** about 400px internal resolution upscaled with crisp pixels, flat-shaded low-poly scenery and canvas-generated textures. The egg is smooth and physically shaded, so it stands out. Sound effects and a chiptune loop are all synthesised with WebAudio, with no assets.
 
@@ -56,7 +56,8 @@ Pushing to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`
 | `src/seasons.js` | Season looks, scenery, props and weather |
 | `src/generator.js` | Random course generator, course codes and par estimates |
 | `music/` | The theme as MIDI, plus notes for recording a replacement loop in Reaper |
-| `src/coop.js` | The Coop farm scene and hatchling behaviour |
+| `src/coop2d.js` | The Coop, top-down pixel art: tiles, sprites painted in code, hatchling behaviour |
+| `src/coop.js` | The Coop, 3D version |
 | `src/egg.js` | Egg profile, physics hull, crack-texture painting, splat effect, hatch halves |
 | `src/creatures.js` | Hatchling models, rarity table and hatch roll |
 | `src/materials.js` | Surface physics values and procedural textures |

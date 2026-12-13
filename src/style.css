@@ -264,3 +264,6 @@ h3 { font: 12px var(--pix); margin: 4px 0 10px; text-align: left; }
 .code-row .btn { min-height: 46px; padding: 8px 14px; box-shadow: 0 3px 0 var(--ink); }
 #rand-err { font-size: 14px; min-height: 20px; margin-top: 6px; opacity: .8; }
 .back-small { margin-top: 12px; }
+
+#coop2d { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 2; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
+.coop-btns { display: flex; gap: 8px; }
