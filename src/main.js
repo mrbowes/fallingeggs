@@ -349,30 +349,37 @@ function stepPhysics() {
   if (!alive) return;
 
   // contacts: which surfaces is the egg touching?
-  let hard = 0, touching = false, nrm = null;
+  // contacts: which surfaces is the egg touching, and from which direction?
+  const contacts = [];
   physics.contactPairsWith(egg.collider, (other) => {
     physics.contactPair(egg.collider, other, (man, flipped) => {
       if (man.numContacts() > 0) {
-        touching = true;
         const s = SURFACES[colliderSurf.get(other.handle)] ?? SURFACES.stone;
-        if (s.hard > hard) hard = s.hard;
-        const n = man.normal();
-        nrm = new THREE.Vector3(n.x, n.y, n.z).multiplyScalar(flipped ? 1 : -1);
+        const n = man.normal(); // points from collider1 to collider2
+        // normal pointing from the surface into the egg
+        contacts.push({ hard: s.hard, n: new THREE.Vector3(n.x, n.y, n.z).multiplyScalar(flipped ? 1 : -1) });
       }
     });
   });
+  const touching = contacts.length > 0;
   egg.grounded = touching;
-  if (touching) egg.lastHard = hard;
 
   const v = egg.body.linvel();
   const dv = new THREE.Vector3(v.x, v.y, v.z).sub(v0).addScaledVector(levelGravity, -DT);
   const impact = dv.length();
+
+  // The surface that delivered the push is the one whose normal lines up with the change in
+  // velocity (a glove hitting the side of an egg sitting on stone is a glove hit, not a stone hit).
+  let hit = null, best = -Infinity;
+  for (const c of contacts) { const a = impact > 0 ? c.n.dot(dv) / impact : 0; if (a > best) { best = a; hit = c; } }
+  if (touching) egg.lastHard = contacts.reduce((m, c) => (c.n.y > m.n.y ? c : m)).hard; // floor, for rolling sound
   if (impact > 1.5) {
-    const h = touching ? hard : egg.lastHard;
+    const h = hit && best > 0.3 ? hit.hard : egg.lastHit ?? egg.lastHard;
     if (simTime - egg.lastKnock > 0.06) { audio.knock(impact / 12, h); egg.lastKnock = simTime; }
     const dmg = damageFor(impact, h);
-    if (dmg > 0.4 && state === 'play') hurtEgg(dmg, dv, nrm);
+    if (dmg > 0.4 && state === 'play') hurtEgg(dmg, dv, hit?.n ?? null);
   }
+  egg.lastHit = hit ? hit.hard : undefined;
 }
 
 // An egg can only roll around its long axis. Lying lengthwise to the slope it has to slide,
