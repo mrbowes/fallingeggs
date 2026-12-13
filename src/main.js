@@ -9,7 +9,9 @@ import { Input } from './input.js';
 
 // ---------------- Tunables ----------------
 const G = 22;                                   // gravity (egg units / s^2)
-const MAX_TILT = THREE.MathUtils.degToRad(17);  // how far the world tilts
+const MAX_TILT = THREE.MathUtils.degToRad(20);  // how far the world tilts
+const PIVOT_K = 0.06;                           // how strongly a stalled egg swings crosswise to roll
+const HOP_UP = 4.2, HOP_FWD = 1.6, HOP_COOLDOWN = 0.8;
 const DT = 1 / 120;
 const VISUAL_TILT = 0.6;                         // fraction of the tilt shown on screen                             // physics step
 const SAFE_IMPACT = 4.0;                        // impact speed x hardness that does no damage
@@ -341,8 +343,12 @@ function stepPhysics() {
   physics.gravity = { x: levelGravity.x, y: levelGravity.y, z: levelGravity.z };
   const alive = egg && egg.body && state !== 'splat';
   let v0;
-  if (alive) { const v = egg.body.linvel(); v0 = new THREE.Vector3(v.x, v.y, v.z); }
+  if (alive) {
+    if (state === 'play') pivotAssist();
+    const v = egg.body.linvel(); v0 = new THREE.Vector3(v.x, v.y, v.z);
+  }
   physics.step();
+  if (alive && egg.grounded) egg.lastGround = simTime;
   if (!alive) return;
 
   // contacts: which surfaces is the egg touching?
@@ -370,6 +376,44 @@ function stepPhysics() {
     const dmg = damageFor(impact, h);
     if (dmg > 0.4 && state === 'play') hurtEgg(dmg, dv, nrm);
   }
+}
+
+// An egg can only roll around its long axis. Lying lengthwise to the slope it has to slide,
+// and friction wins. A real egg swings round instead, so when it's stalled and you're tilting,
+// turn it crosswise to the tilt.
+function pivotAssist() {
+  if (!egg.grounded || tilt.length() < 0.25) return;
+  const lv = egg.body.linvel();
+  const speed = Math.hypot(lv.x, lv.y, lv.z);
+  if (speed > 2.5) return;
+  const d = new THREE.Vector3(levelGravity.x, 0, levelGravity.z);
+  if (d.lengthSq() < 1e-6) return;
+  d.normalize();
+  const r = egg.body.rotation();
+  const a = new THREE.Vector3(0, 1, 0).applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w));
+  a.y = 0;
+  if (a.lengthSq() < 0.05) return; // standing on its end: let it topple naturally
+  a.normalize();
+  const dot = a.dot(d);
+  const cy = a.z * d.x - a.x * d.z;
+  const tau = -PIVOT_K * dot * (cy >= 0 ? 1 : -1) * (1 - speed / 2.5) * Math.min(1, tilt.length());
+  egg.body.applyTorqueImpulse({ x: 0, y: tau * DT * 60, z: 0 }, true);
+}
+
+// Hop / nudge: a little jump with a random tumble. Needs the egg on (or just off) the ground.
+function hop() {
+  if (state !== 'play' || !egg?.body) return;
+  if (simTime - (egg.lastGround ?? -9) > 0.15 || simTime - (egg.lastHop ?? -9) < HOP_COOLDOWN) return;
+  egg.lastHop = simTime;
+  const m = egg.body.mass();
+  const d = new THREE.Vector3(levelGravity.x, 0, levelGravity.z);
+  if (d.lengthSq() > 1e-6) d.normalize().multiplyScalar(HOP_FWD * Math.min(1, tilt.length() * 1.5));
+  egg.body.applyImpulse({ x: d.x * m, y: HOP_UP * m, z: d.z * m }, true);
+  const w = egg.body.angvel();
+  egg.body.setAngvel({ x: w.x + (Math.random() - 0.5) * 8, y: w.y + (Math.random() - 0.5) * 6, z: w.z + (Math.random() - 0.5) * 8 }, true);
+  audio.hop();
+  timerOn = true;
+  const b = ui('btn-hop'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
 }
 
 function hurtEgg(dmg, dv, nrm) {
@@ -797,6 +841,7 @@ function startLevel(i) {
   input.enabled = true;
   show(null);
   ui('hud').classList.remove('hidden');
+  ui('btn-hop').classList.toggle('hidden', !touchy);
   ui('hud-level').textContent = LEVELS[i].name;
   ui('hud-time').textContent = fmtTime(0);
   ui('danger').classList.add('hidden');
@@ -899,6 +944,8 @@ async function setTilt(want) {
   return input.motion.on;
 }
 tiltBtns.forEach((b) => (b.onclick = () => { audio.unlock(); audio.click(); setTilt(!input.motion.on); }));
+ui('btn-hop').addEventListener('pointerdown', (e) => { e.preventDefault(); audio.unlock(); hop(); });
+input.onJolt = () => hop();
 ui('btn-recenter').onclick = () => { input.calibrate(); audio.click(); showTip('Recentered: this is level now.'); };
 // re-enable a saved preference on the first tap (iOS needs a tap to ask)
 function resumeTiltPref() { if (tiltPref && !input.motion.on && touchy) setTilt(true); }
@@ -944,6 +991,8 @@ input.onKey = (code) => {
     if (state === 'play') pause(); else if (state === 'paused') resume();
   } else if (code === 'KeyR') {
     if (['play', 'splat', 'lost', 'paused'].includes(state)) startLevel(levelIndex);
+  } else if (code === 'Space') {
+    hop();
   } else if (code === 'KeyM') {
     audio.setMuted(!audio.muted);
     ui('btn-mute').textContent = `Sound: ${audio.muted ? 'off' : 'on'}`;

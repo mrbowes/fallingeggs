@@ -17,6 +17,7 @@ Pushing to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`
 | Action | Keyboard | Gamepad | Touch / mouse |
 | --- | --- | --- | --- |
 | Tilt the world | WASD / arrow keys | Left stick or d-pad | Drag anywhere, or tilt the phone |
+| Hop / nudge | Space | A / B | HOP button, or shake the phone |
 | Turn the camera | Q / E | Right stick or bumpers | |
 | Restart | R | Y / Triangle | |
 | Pause | Esc / P | Start | II button |
@@ -28,7 +29,8 @@ Pushing to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`
 ## What's in it
 
 - **A real egg shape.** The collider is a rounded convex hull of an actual egg profile (blunt end, tapered tip), so the off-centre mass makes it roll in arcs and wobble like a real egg. You steer around the curve; it isn't a ball.
-- **Tilt-the-world controls.** Input tilts gravity up to 17° relative to the camera, and the course visibly tilts around the egg (shown at 60% so the camera stays readable).
+- **Tilt-the-world controls.** Input tilts gravity up to 20° relative to the camera, and the course visibly tilts around the egg (shown at 60% so the camera stays readable).
+- **Unsticking.** An egg lying lengthwise to the slope can't roll, so a stalled egg gently swings crosswise when you tilt (`PIVOT_K`), and a hop gives a small jump with a random tumble.
 - **A crack system instead of instant death.** Every step compares the egg's change in velocity against gravity to measure impacts. Damage is `(impact × surface hardness − 4)² × 2.2`, so hay and cushions forgive almost anything while stone and metal punish. Cracks are drawn onto the shell where it was hit, and the HUD egg cracks with it.
 - **A landing ring.** A ray cast along gravity shows where you'll land, coloured by predicted damage: green is safe, yellow will crack, red will break (with a "Too high!" warning).
 - **Surfaces:** grass, hay, stone, wood, ice (friction combines to the minimum), jelly (bouncy), cushions, rubber posts, metal pistons and spinning spatulas.

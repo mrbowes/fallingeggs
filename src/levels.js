@@ -20,6 +20,7 @@ export const LEVELS = [
       b.turn('R');
       b.tip('Eggs are lopsided, so they roll in curves. Steer gently.');
       b.straight({ len: 10, drop: 0.8, w: 2.8 });
+      b.tip('Stuck? HOP: Space, the HOP button, or shake your phone.');
       b.turn('L', { w: 2.8 });
       b.tip('Narrow bridge, no rails. Easy does it.');
       b.straight({ len: 9, drop: 0.4, w: 2.3, walls: false, mat: 'wood' });

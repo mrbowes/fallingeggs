@@ -85,6 +85,7 @@ export class Audio {
     this._tone(880, 1.4, 'square', 0.12, 0, 80);
   }
   tip() { if (this.ctx) { this._tone(1320, 0.08, 'square', 0.06); this._tone(1760, 0.1, 'square', 0.06, 0.07); } }
+  hop() { if (this.ctx) { this._tone(300, 0.14, 'square', 0.1, 0, 700); this._noiseHit(0.05, 900, 2, 0.15); } }
   click() { if (this.ctx) this._tone(660, 0.06, 'square', 0.08); }
   wobble() { if (this.ctx) { this._noiseHit(0.05, 3000, 5, 0.2); this._tone(500 + Math.random() * 200, 0.06, 'triangle', 0.08); } }
   goal() {

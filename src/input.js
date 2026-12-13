@@ -16,6 +16,16 @@ export class Input {
     this.motion = { on: false, ok: false, beta: 0, gamma: 0, b0: null, g0: null, angle: 0, got: false };
     this.TILT_FULL = 14;   // degrees of phone tilt for full input
     this.TILT_DEAD = 1.5;  // dead zone in degrees
+    // a sharp shake of the phone = hop
+    this.onJolt = null;
+    this._lastJolt = 0;
+    this._onMotion = (e) => {
+      const a = e.acceleration;
+      if (!a || a.x == null) return;
+      const mag = Math.hypot(a.x, a.y, a.z);
+      const now = performance.now();
+      if (mag > 13 && now - this._lastJolt > 600) { this._lastJolt = now; this.onJolt?.(); }
+    };
     this._onOrient = (e) => {
       if (e.beta == null || e.gamma == null) return;
       const m = this.motion;
@@ -64,8 +74,10 @@ export class Input {
         const r = await DOE.requestPermission();
         if (r !== 'granted') return false;
       }
+      const DME = window.DeviceMotionEvent;
+      if (DME && typeof DME.requestPermission === 'function') { try { await DME.requestPermission(); } catch { /* jolt just won't work */ } }
     } catch { return false; }
-    if (!m.on) addEventListener('deviceorientation', this._onOrient);
+    if (!m.on) { addEventListener('deviceorientation', this._onOrient); addEventListener('devicemotion', this._onMotion); }
     m.on = true; m.got = false; m.b0 = null;
     // some browsers (or sandboxed frames) never send data; give it a moment
     for (let i = 0; i < 15 && !m.got; i++) await new Promise((r) => setTimeout(r, 100));
@@ -75,6 +87,7 @@ export class Input {
   }
   disableTilt() {
     removeEventListener('deviceorientation', this._onOrient);
+    removeEventListener('devicemotion', this._onMotion);
     Object.assign(this.motion, { on: false, ok: false, b0: null, g0: null });
   }
   // Treat however the phone is held right now as "level".
@@ -135,7 +148,7 @@ export class Input {
       if (p.buttons[5]?.pressed) cam += 1;
       const prev = this._padPrev ?? {};
       const btn = (i, code) => { const on = !!p.buttons[i]?.pressed; if (on && !prev[i]) this.onKey?.(code); prev[i] = on; };
-      btn(9, 'Escape'); btn(3, 'KeyR'); btn(0, 'Enter');
+      btn(9, 'Escape'); btn(3, 'KeyR'); btn(0, 'Enter'); btn(0, 'Space'); btn(1, 'Space');
       this._padPrev = prev;
     }
 
