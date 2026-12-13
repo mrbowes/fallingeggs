@@ -44,12 +44,11 @@
   <section id="scr-title" class="screen">
     <div class="panel title-panel">
       <h1>Falling<br />Eggs</h1>
-      <p class="sub">Tilt the world. Mind the shell. Hatch something.</p>
       <div id="season-tabs" class="season-tabs" role="tablist" aria-label="Seasons"></div>
       <div class="levels" id="level-list" role="tabpanel"></div>
       <button id="btn-random" class="btn random-btn">Random course</button>
       <div class="row">
-        <button id="btn-nest" class="btn ghost">The Nest</button>
+        <button id="btn-nest" class="btn ghost">Your Coop</button>
         <button id="btn-how" class="btn ghost">How to play</button>
         <button id="btn-mute" class="btn ghost" aria-label="Sound: classic music, new recorded track, or off">Sound: classic</button>
         <button id="btn-tilt" class="btn ghost hidden">Phone tilt: off</button>
@@ -77,12 +76,12 @@
     </div>
   </section>
 
-  <!-- Nest / collection -->
+  <!-- Your Coop: the collection -->
   <section id="scr-nest" class="screen hidden">
     <div class="panel wide">
-      <h2>The Nest</h2>
+      <h2>Your Coop</h2>
       <p class="sub" id="nest-count"></p>
-      <button id="btn-coop" class="btn coop-btn">Visit the coop</button>
+      <button id="btn-coop" class="btn coop-btn">Visit the farm</button>
       <div id="nest-grid"></div>
       <button class="btn" data-back>Back</button>
     </div>
@@ -119,7 +118,7 @@
   <!-- The coop overlay -->
   <section id="scr-coop" class="screen hidden passthru">
     <div class="coop-bar">
-      <div><b>Your coop</b><span id="coop-count"></span></div>
+      <div><b>The farm</b><span id="coop-count"></span></div>
       <div class="coop-btns">
         <button id="coop-view" class="btn ghost hidden" aria-label="Switch to the 3D coop">3D</button>
         <button id="coop-back" class="btn">Back</button>
@@ -137,7 +136,7 @@
       <div id="dex-versions"></div>
       <h3 id="dex-log-h">Hatch log</h3>
       <ul id="dex-log"></ul>
-      <button id="dex-back" class="btn">Back to the Nest</button>
+      <button id="dex-back" class="btn">Back to Your Coop</button>
     </div>
   </section>
 

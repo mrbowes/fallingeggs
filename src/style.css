@@ -51,7 +51,7 @@ html, body {
 .panel.wide { width: min(860px, 100%); }
 .panel.small { width: min(320px, 100%); display: grid; gap: 14px; }
 h1 {
-  font: 40px/1.15 var(--pix); margin: 4px 0 12px; color: var(--yolk);
+  font: 40px/1.15 var(--pix); margin: 4px 0 22px; color: var(--yolk);
   text-shadow: 3px 3px 0 var(--ink), -3px 3px 0 var(--ink), 3px -3px 0 var(--ink), -3px -3px 0 var(--ink), 0 8px 0 var(--ink);
   letter-spacing: 1px;
 }

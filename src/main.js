@@ -911,7 +911,7 @@ function showHatchCard() {
   const rec = save.nest[creature.id];
   const firstOfVersion = shiny ? rec.shiny === 1 : rec.count - rec.shiny === 1;
   const shellName = egg.shell.name.toLowerCase();
-  ui('hatch-flavor').textContent = `From a ${shellName} egg. ` + (firstOfVersion ? `New ${shiny ? 'shiny ' : ''}find for your nest! ` : '') + creature.flavor;
+  ui('hatch-flavor').textContent = `From a ${shellName} egg. ` + (firstOfVersion ? `New ${shiny ? 'shiny ' : ''}find for your coop! ` : '') + creature.flavor;
   ui('hatch-time').textContent = fmtTime(runTime);
   ui('hatch-shell').textContent = Math.round(hatch.condition) + '%';
   ui('hatch-luck').textContent = 'x' + luck.toFixed(1) + (hatch.tidy ? ' \u2605' : '');
