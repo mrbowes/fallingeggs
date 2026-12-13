@@ -217,7 +217,23 @@ h3 { font: 12px var(--pix); margin: 4px 0 10px; text-align: left; }
 .sw { width: 18px; height: 24px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; border: 2px solid var(--ink); }
 
 /* season groups on the title screen */
-#level-list { max-height: min(52vh, 560px); overflow: auto; padding: 2px 4px 6px; }
+/* season tabs */
+.season-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: -3px; position: relative; z-index: 1; }
+.stab {
+  font: 600 15px var(--round); color: var(--ink); min-height: 46px; padding: 8px 4px; cursor: pointer;
+  border: 3px solid var(--ink); border-bottom: 0; border-radius: 14px 14px 0 0; opacity: .72;
+  transform: translateY(4px); transition: transform .12s, opacity .12s;
+}
+.stab[aria-selected="true"] { opacity: 1; transform: none; }
+.stab:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
+.stab.spring { background: #ffc0dd; } .stab.summer { background: #ffd23c; }
+.stab.fall { background: #ff9e6b; } .stab.winter { background: #cfe3ff; }
+#level-list {
+  max-height: min(46vh, 520px); overflow: auto; padding: 12px; gap: 10px;
+  border: 3px solid var(--ink); border-radius: 0 0 16px 16px;
+}
+#level-list.spring { background: #ffe3ef; } #level-list.summer { background: #fff1b8; }
+#level-list.fall { background: #ffdcc8; } #level-list.winter { background: #e6f0ff; }
 .season-h { font: 11px var(--pix); text-align: left; margin: 10px 2px 2px; }
 .season-h.spring { color: #d0447f; } .season-h.summer { color: #c07800; }
 .season-h.fall { color: #b8401f; } .season-h.winter { color: #3a6fb0; }
@@ -267,3 +283,6 @@ h3 { font: 12px var(--pix); margin: 4px 0 10px; text-align: left; }
 
 #coop2d { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 2; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
 .coop-btns { display: flex; gap: 8px; }
+@media (max-width: 600px) {
+  .stab { font-size: 13px; padding: 8px 2px; white-space: nowrap; letter-spacing: -.2px; }
+}

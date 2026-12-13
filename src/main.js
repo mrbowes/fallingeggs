@@ -922,20 +922,40 @@ function showHatchCard() {
   ui('btn-next').focus();
 }
 
+let seasonTab = 'spring'; // the title screen opens on Spring
 function renderLevelList() {
-  let lastSeason = null;
+  ui('season-tabs').innerHTML = SEASON_ORDER.map((k) => {
+    const on = k === seasonTab;
+    const done = LEVELS.filter((L) => L.season === k).every((L) => save.best[L.id]);
+    return `<button role="tab" class="stab ${k}" data-season="${k}" aria-selected="${on}" tabindex="${on ? 0 : -1}">${SEASONS[k].label}${done ? ' \u2605' : ''}</button>`;
+  }).join('');
+  ui('level-list').setAttribute('aria-label', `${SEASONS[seasonTab].label} courses`);
+  ui('level-list').className = `levels ${seasonTab}`;
   ui('level-list').innerHTML = LEVELS.map((L, i) => {
+    if (L.season !== seasonTab) return '';
     const b = save.best[L.id];
     const locked = i >= save.unlocked;
     const best = b ? `Best ${fmtTime(b.time)}<br>Shell ${Math.round(b.shell)}%` : `Par ${fmtTime(L.par)}`;
-    const head = L.season !== lastSeason ? `<div class="season-h ${L.season}">${SEASONS[L.season].label}</div>` : '';
-    lastSeason = L.season;
-    return `${head}<button class="lvl ${L.season}" data-level="${i}" ${locked ? 'disabled' : ''}>
+    return `<button class="lvl ${L.season}" data-level="${i}" ${locked ? 'disabled' : ''}>
       <span class="n">${locked ? '?' : i + 1}</span>
       <span>${L.name}<small>${locked ? 'Finish the previous course to unlock' : L.blurb}</small></span>
       <span class="best">${locked ? '' : best}</span></button>`;
   }).join('');
 }
+ui('season-tabs').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-season]'); if (!t) return;
+  audio.unlock(); audio.click();
+  seasonTab = t.dataset.season; renderLevelList();
+  ui('season-tabs').querySelector(`[data-season="${seasonTab}"]`).focus();
+});
+ui('season-tabs').addEventListener('keydown', (e) => {
+  const i = SEASON_ORDER.indexOf(seasonTab);
+  const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+  if (!d) return;
+  e.preventDefault();
+  seasonTab = SEASON_ORDER[(i + d + 4) % 4]; renderLevelList();
+  ui('season-tabs').querySelector(`[data-season="${seasonTab}"]`).focus();
+});
 
 function startLevel(i) {
   const lvl = typeof i === 'number' ? LEVELS[i] : i;
