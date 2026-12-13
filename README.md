@@ -1,0 +1,71 @@
+# Falling Eggs
+
+A retro, cute, physics-heavy take on *Marble Madness*: you don't steer the egg, you **tilt the world**. Roll a fragile, lopsided egg down floating courses to the nest at the bottom. Hard knocks crack the shell, big falls splat it, and an egg that makes it to the nest hatches into a random collectible baby creature.
+
+## Play
+
+```bash
+npm install
+npm run dev      # local dev server
+npm run build    # static build in dist/
+```
+
+Pushing to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`. In the repo, set **Settings → Pages → Source** to **GitHub Actions**.
+
+### Controls
+
+| Action | Keyboard | Gamepad | Touch / mouse |
+| --- | --- | --- | --- |
+| Tilt the world | WASD / arrow keys | Left stick or d-pad | Drag anywhere |
+| Turn the camera | Q / E | Right stick or bumpers | |
+| Restart | R | Y / Triangle | |
+| Pause | Esc / P | Start | II button |
+| Mute | M | | Title screen |
+
+## What's in it
+
+- **A real egg shape.** The collider is a rounded convex hull of an actual egg profile (blunt end, tapered tip), so the off-centre mass makes it roll in arcs and wobble like a real egg. You steer around the curve; it isn't a ball.
+- **Tilt-the-world controls.** Input tilts gravity up to 17° relative to the camera, and the course visibly tilts around the egg (shown at 60% so the camera stays readable).
+- **A crack system instead of instant death.** Every step compares the egg's change in velocity against gravity to measure impacts. Damage is `(impact × surface hardness − 4)² × 2.2`, so hay and cushions forgive almost anything while stone and metal punish. Cracks are drawn onto the shell where it was hit, and the HUD egg cracks with it.
+- **A landing ring.** A ray cast along gravity shows where you'll land, coloured by predicted damage: green is safe, yellow will crack, red will break (with a "Too high!" warning).
+- **Surfaces:** grass, hay, stone, wood, ice (friction combines to the minimum), jelly (bouncy), cushions, rubber posts, metal pistons and spinning spatulas.
+- **Three courses:** *Coop Hill* (tutorial), *Crackle Canyon* and *Sunny Side Down*. Each unlocks the next.
+- **Hatching with skill-weighted RNG.** At the nest the egg wobbles, cracks and pops open. A clean shell and a time under par raise your "luck", which boosts rare and legendary odds. There are 13 hatchlings in 4 rarities, each with a shiny variant (1 in 20, or 1 in 8 for a pristine egg). Even the shell colour is rolled per run, from common white and brown up to a 1% golden egg.
+- **The Nest** collection screen, plus saved best times and shell percentages (localStorage).
+- **Retro presentation:** about 400px internal resolution upscaled with crisp pixels, flat-shaded low-poly scenery and canvas-generated textures. The egg is smooth and physically shaded, so it stands out. Sound effects and a chiptune loop are all synthesised with WebAudio, with no assets.
+
+## Code map
+
+| File | What it does |
+| --- | --- |
+| `src/main.js` | Game loop, physics stepping, tilt, camera, damage, hatching, UI wiring |
+| `src/builder.js` | `CourseBuilder`: a "turtle" that lays straights, turns, ledges, pads, pegs, pistons and sweepers |
+| `src/levels.js` | Course definitions (read these first to make new levels) |
+| `src/egg.js` | Egg profile, physics hull, crack-texture painting, splat effect, hatch halves |
+| `src/creatures.js` | Hatchling models, rarity table and hatch roll |
+| `src/materials.js` | Surface physics values and procedural textures |
+| `src/audio.js` | WebAudio synth: rolling rumble, knocks, cracks, fanfares, music |
+| `src/input.js` | Keyboard, gamepad and touch stick |
+
+Making a level looks like this:
+
+```js
+const b = new CourseBuilder({ w: 3.2, mat: 'stone', wallMat: 'stone' });
+b.start({ y: 50, mat: 'hay' });
+b.straight({ len: 10, drop: 1.6 });
+b.turn('L');
+b.straight({ len: 14, drop: 1.4, mat: 'grass' }).peg({ x: 0.9, z: 4 });
+b.ledge({ fall: 1.6 }).pad({ len: 3.6, mat: 'cushion', walls: { L: true, R: true } });
+b.finish();
+```
+
+Tuning lives at the top of `src/main.js` (`G`, `MAX_TILT`, `SAFE_IMPACT`, `DAMAGE_K`, `VISUAL_TILT`) and in `SURFACES` in `src/materials.js`.
+
+## Ideas for next steps
+
+- Ghost replays and a per-course leaderboard (the builder already records a centre-line `path`).
+- More egg types with different physics: a quail egg (small and fast), an ostrich egg (heavy and tough), a boiled egg (easy mode).
+- Hatchlings that follow you on later runs, or a nest hub to walk around.
+- A level editor built on `CourseBuilder`.
+
+Built with [three.js](https://threejs.org), [Rapier](https://rapier.rs) and [Vite](https://vitejs.dev).

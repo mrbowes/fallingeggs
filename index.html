@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Falling Eggs</title>
+  <meta name="claude:search" content="Falling Eggs is a retro 3D tilt-the-world puzzle platformer, in the spirit of Marble Madness and Super Monkey Ball. You tilt a floating course to roll a fragile, wobbly egg down narrow paths to a nest; hard landings crack the shell. Eggs that arrive hatch into a random collectible baby creature." />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-l">
+      <div id="hud-level">Coop Hill</div>
+      <div id="hud-time">0:00.0</div>
+    </div>
+    <div class="hud-r">
+      <svg id="hud-egg" viewBox="0 0 40 52" aria-hidden="true">
+        <path id="hud-egg-shape" d="M20 2 C31 2 38 20 38 32 C38 43 30 50 20 50 C10 50 2 43 2 32 C2 20 9 2 20 2Z" />
+        <g id="hud-cracks"></g>
+      </svg>
+      <div>
+        <div class="hud-label">Shell</div>
+        <div id="hud-shell">100%</div>
+      </div>
+    </div>
+    <div id="tip"></div>
+    <div id="danger" class="hidden">Too high!</div>
+    <button id="btn-pause" class="icon-btn" aria-label="Pause">II</button>
+  </div>
+
+  <div id="stick" class="hidden"><div id="stick-knob"></div></div>
+
+  <!-- Title -->
+  <section id="scr-title" class="screen">
+    <div class="panel title-panel">
+      <h1>Falling<br />Eggs</h1>
+      <p class="sub">Tilt the world. Mind the shell. Hatch something.</p>
+      <div class="levels" id="level-list"></div>
+      <div class="row">
+        <button id="btn-nest" class="btn ghost">The Nest</button>
+        <button id="btn-how" class="btn ghost">How to play</button>
+        <button id="btn-mute" class="btn ghost">Sound: on</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- How to -->
+  <section id="scr-how" class="screen hidden">
+    <div class="panel">
+      <h2>How to play</h2>
+      <ul class="how">
+        <li><b>You tilt the world, not the egg.</b> WASD or arrow keys, a gamepad stick, or drag anywhere on touch screens.</li>
+        <li><b>Q / E</b> (or the right stick) turns the camera. <b>R</b> restarts. <b>Esc</b> pauses.</li>
+        <li><b>Eggs aren't balls.</b> They are lopsided, so they roll in curves and wobble. Lean into it.</li>
+        <li><b>Every hard knock cracks the shell.</b> Soft hay and cushions forgive; stone and metal don't. Too many cracks and it's breakfast.</li>
+        <li><b>Watch the landing ring</b> under your egg. Green is safe, yellow will crack, red will break.</li>
+        <li><b>Reach the nest to hatch.</b> A cleaner shell and a faster run improve the odds of something rare.</li>
+      </ul>
+      <button class="btn" data-back>Back</button>
+    </div>
+  </section>
+
+  <!-- Nest / collection -->
+  <section id="scr-nest" class="screen hidden">
+    <div class="panel wide">
+      <h2>The Nest</h2>
+      <p class="sub" id="nest-count"></p>
+      <div id="nest-grid"></div>
+      <button class="btn" data-back>Back</button>
+    </div>
+  </section>
+
+  <!-- Pause -->
+  <section id="scr-pause" class="screen hidden">
+    <div class="panel small">
+      <h2>Paused</h2>
+      <button id="btn-resume" class="btn">Resume</button>
+      <button id="btn-restart" class="btn ghost">Restart</button>
+      <button id="btn-quit" class="btn ghost">Main menu</button>
+    </div>
+  </section>
+
+  <!-- Splat -->
+  <section id="scr-splat" class="screen hidden passthru">
+    <div class="splat-box">
+      <div id="splat-title">SPLAT!</div>
+      <div id="splat-sub">Scrambled.</div>
+      <button id="btn-retry" class="btn">Try again <span class="key">R</span></button>
+    </div>
+  </section>
+
+  <!-- Hatch result -->
+  <section id="scr-hatch" class="screen hidden passthru">
+    <div class="hatch-box">
+      <div id="hatch-rarity">Rare</div>
+      <div id="hatch-name">Baby Dino</div>
+      <div id="hatch-flavor"></div>
+      <div class="stats">
+        <div><span>Time</span><b id="hatch-time">0:00.0</b></div>
+        <div><span>Shell</span><b id="hatch-shell">100%</b></div>
+        <div><span>Luck</span><b id="hatch-luck">x1.0</b></div>
+      </div>
+      <div class="row">
+        <button id="btn-next" class="btn">Next course</button>
+        <button id="btn-again" class="btn ghost">Replay</button>
+        <button id="btn-menu" class="btn ghost">Menu</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="loading">Warming the nest...</div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
