@@ -5,13 +5,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // their own collider. A hard enough knock costs a panel 1 hit point (2 for a big one); at 0 it
 // bursts apart and the gap stays open on your next attempts at that course.
 
+// wear: tint for "hits taken" and for "one hit left" (multiplies the texture / base colour)
 export const DURABILITY = {
-  picket: { hp: 2, debris: [0xfffaf2, 0xe9e2d4, 0xd9cfbd], sound: 'wood' },
-  hedge: { hp: 3, debris: [0x3f9f45, 0x4db352, 0x2f7d35, 0xff9ccf], sound: 'leaf' },
-  haybale: { hp: 2, debris: [0xe8c04f, 0xf5d670, 0xc99a2c], sound: 'leaf' },
-  snow: { hp: 1, debris: [0xffffff, 0xe2ecfa, 0xd6e3f5], sound: 'snow' },
+  picket: { hp: 2, debris: [0xfffaf2, 0xe9e2d4, 0xd9cfbd], sound: 'wood', fence: true, wear: [0xc9c2b4, 0x8f6f4c], bump: 0xf2ece0 },
+  picket1: { hp: 1, debris: [0xfffaf2, 0xe9e2d4, 0xd9cfbd], sound: 'wood', fence: true, wear: [0xc9c2b4, 0x8f6f4c], bump: 0xf2ece0 },
+  hedge: { hp: 3, debris: [0x3f9f45, 0x4db352, 0x2f7d35, 0xff9ccf], sound: 'leaf', wear: [0xc8c060, 0x9a6a38], bump: 0x3f9f45 },
+  haybale: { hp: 2, debris: [0xe8c04f, 0xf5d670, 0xc99a2c], sound: 'leaf', wear: [0xd0a870, 0x8a6438], bump: 0xe8c04f },
+  snow: { hp: 1, debris: [0xffffff, 0xe2ecfa, 0xd6e3f5], sound: 'snow', wear: [0xd6e3f5, 0xb8c8de], bump: 0xf4f8ff },
 };
-// Wooden walls become white picket fences.
+// Wooden walls become white picket fences ('picket1' is a flimsy one-hit fence).
 export const wallKind = (surf) => (surf === 'wood' ? 'picket' : surf);
 export const HIT_MIN = 3.0;   // impact speed that counts as a knock
 export const HIT_BIG = 7.0;   // impact speed that counts double
@@ -61,13 +63,13 @@ export class Walls {
       const local = alongX ? new THREE.Vector3(off, 0, 0) : new THREE.Vector3(0, 0, off);
       const pos = local.applyQuaternion(b.quat).add(b.pos);
       const half = alongX ? new THREE.Vector3(len / 2, b.half.y, b.half.z) : new THREE.Vector3(b.half.x, b.half.y, len / 2);
-      const surfPhys = kind === 'picket' ? 'wood' : b.surf;
+      const surfPhys = DURABILITY[kind].fence ? 'wood' : b.surf;
       const d = this.colliderFor(this.RAPIER.ColliderDesc.cuboid(half.x + 0.005, half.y, half.z + 0.005), surfPhys)
         .setTranslation(pos.x, pos.y, pos.z).setRotation(b.quat);
       const collider = this.physics.createCollider(d, this.body);
       this.colliderSurf.set(collider.handle, surfPhys);
       let mesh;
-      if (kind === 'picket') {
+      if (DURABILITY[kind].fence) {
         mesh = new THREE.Group();
         const g = picketGeometry(len, half);
         const p = new THREE.Mesh(g.pickets, picketMat), r = new THREE.Mesh(g.rails, railMat);
@@ -81,7 +83,7 @@ export class Walls {
       }
       mesh.position.copy(pos); mesh.quaternion.copy(b.quat);
       this.group.add(mesh);
-      const panel = { collider, mesh, kind, hp: DURABILITY[kind].hp, max: DURABILITY[kind].hp, pos, quat: b.quat.clone(), alongX, broken: false };
+      const panel = { collider, mesh, kind, hp: DURABILITY[kind].hp, max: DURABILITY[kind].hp, pos, quat: b.quat.clone(), alongX, broken: false, half, len };
       this.byHandle.set(collider.handle, panel);
       this.panels.push(panel);
     }
@@ -102,7 +104,52 @@ export class Walls {
       const axis = new THREE.Vector3(p.alongX ? 1 : 0, 0, p.alongX ? 0 : 1).applyQuaternion(p.quat);
       p.mesh.quaternion.copy(p.quat).premultiply(new THREE.Quaternion().setFromAxisAngle(axis, lean * (Math.random() < 0.5 ? 1 : -1)));
       p.mesh.position.y = p.pos.y - 0.05;
+      this.tint(p);
       audio?.wallHit?.(DURABILITY[p.kind].sound, false);
+    }
+  }
+
+  // Colour shows how many hits are left: the second tint means "one more and it goes".
+  tint(p) {
+    const wear = DURABILITY[p.kind].wear;
+    const col = new THREE.Color(p.hp <= 1 ? wear[1] : wear[0]);
+    p.mesh.traverse((o) => {
+      if (!o.isMesh) return;
+      if (!o.userData.ownMat) { o.material = o.material.clone(); o.userData.ownMat = true; }
+      o.material.color.copy(col);
+      if (o.material.map) o.material.color.multiplyScalar(1.05);
+    });
+  }
+
+  // Broken bits that stay on the track as little bumps until the course resets.
+  leaveBumps(p, dir) {
+    if (!dir) return;
+    const inward = new THREE.Vector3(dir.x, 0, dir.z);
+    if (inward.lengthSq() < 0.01) return;
+    inward.normalize();
+    const along = new THREE.Vector3(p.alongX ? 1 : 0, 0, p.alongX ? 0 : 1).applyQuaternion(p.quat).setY(0).normalize();
+    const surfaceY = p.pos.y - p.half.y + THICK;
+    const D = DURABILITY[p.kind];
+    const n = 2 + (Math.random() < 0.5 ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+      const at = p.pos.clone().addScaledVector(inward, 0.55 + Math.random() * 0.9).addScaledVector(along, (Math.random() - 0.5) * p.len * 0.8);
+      // only if there is track there to rest on
+      const ray = new this.RAPIER.Ray({ x: at.x, y: surfaceY + 0.6, z: at.z }, { x: 0, y: -1, z: 0 });
+      const hit = this.physics.castRay(ray, 1.2, true, this.RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC);
+      if (!hit) continue;
+      const y = surfaceY + 0.6 - hit.timeOfImpact;
+      const yaw = Math.random() * Math.PI;
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0));
+      const half = D.fence ? new THREE.Vector3(0.34, 0.045, 0.07) : new THREE.Vector3(0.16, 0.06, 0.14);
+      const d = this.colliderFor(this.RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z), 'wood')
+        .setTranslation(at.x, y + half.y, at.z).setRotation(q);
+      this.colliderSurf.set(this.physics.createCollider(d, this.body).handle, 'wood');
+      const m = new THREE.Mesh(D.fence ? new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2) : new THREE.IcosahedronGeometry(0.18, 0),
+        new THREE.MeshLambertMaterial({ color: D.bump, flatShading: true }));
+      m.position.set(at.x, y + half.y, at.z); m.quaternion.copy(q);
+      if (!D.fence) m.scale.set(1, 0.55, 1);
+      m.castShadow = true; m.receiveShadow = true;
+      this.group.add(m);
     }
   }
 
@@ -113,10 +160,11 @@ export class Walls {
     this.colliderSurf.delete(p.collider.handle);
     this.byHandle.delete(p.collider.handle);
     p.mesh.visible = false;
+    this.leaveBumps(p, dir);
     audio?.wallHit?.(DURABILITY[p.kind].sound, true);
     const cols = DURABILITY[p.kind].debris;
     for (let i = 0; i < 14; i++) {
-      const s = p.kind === 'picket' ? new THREE.BoxGeometry(0.08, 0.3 + Math.random() * 0.3, 0.05) : new THREE.IcosahedronGeometry(0.07 + Math.random() * 0.09, 0);
+      const s = DURABILITY[p.kind].fence ? new THREE.BoxGeometry(0.08, 0.3 + Math.random() * 0.3, 0.05) : new THREE.IcosahedronGeometry(0.07 + Math.random() * 0.09, 0);
       const m = new THREE.Mesh(s, new THREE.MeshLambertMaterial({ color: cols[i % cols.length], flatShading: true }));
       m.position.copy(p.pos).add(new THREE.Vector3((Math.random() - 0.5) * 1.6, Math.random() * 0.4, (Math.random() - 0.5) * 1.6));
       const v = new THREE.Vector3((Math.random() - 0.5) * 3, 2 + Math.random() * 3, (Math.random() - 0.5) * 3);

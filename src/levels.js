@@ -84,7 +84,7 @@ export const LEVELS = [
     },
   },
   {
-    id: 'beach-hop', name: 'Beach Hop', season: 'summer', par: 30,
+    id: 'beach-hop', name: 'Beach Hop', season: 'summer', par: 40,
     blurb: 'Real jumps, and boxing gloves that punch out on a beat.',
     build() {
       const b = new CourseBuilder({ w: 3.2, mat: 'meadow', wallMat: 'wood' });
@@ -101,6 +101,7 @@ export const LEVELS = [
         .punch({ z: 8, side: 'L', period: 2.3, phase: 0.4 })
         .punch({ z: 12.5, side: 'R', period: 2.3, phase: 0.75 });
       b.turn('R', { w: 3.2 });
+      b.shortcutLoop({ w: 3.4, softMat: 'sand', detour: (bb, L) => bb.peg({ x: 0.8, z: L * 0.33 }).peg({ x: -0.8, z: L * 0.66 }) });
       b.straight({ len: 9, drop: 1.6 });
       b.tip('Bigger jump. Go fast!');
       b.jump({ gap: 2.1, fall: 1.5 });
@@ -145,7 +146,7 @@ export const LEVELS = [
     },
   },
   {
-    id: 'harvest-swing', name: 'Harvest Swing', season: 'fall', par: 43,
+    id: 'harvest-swing', name: 'Harvest Swing', season: 'fall', par: 55,
     blurb: 'Rail-free bridges with pendulums, gloves and a leaf-pile leap.',
     build() {
       const b = new CourseBuilder({ w: 3.0, mat: 'autumn', wallMat: 'wood' });
@@ -167,6 +168,7 @@ export const LEVELS = [
       b.tip('Leap into the leaves!');
       b.jump({ gap: 2.2, fall: 2.0 });
       b.pad({ len: 6.5, w: 4.4, mat: 'leaves', walls: { L: true, R: true } });
+      b.shortcutLoop({ w: 3.2, softMat: 'leaves', detour: (bb, L) => bb.pendulum({ z: L / 2, period: 2.7 }) });
       b.arc({ dir: 'L', angle: 180, radius: 5.5, drop: 1.5, w: 2.8, walls: 'R' });
       b.tip('Last bridge. Heavier pendulums.');
       b.straight({ len: 11, drop: 0.2, w: 2.2, walls: false, mat: 'wood' })
@@ -181,7 +183,7 @@ export const LEVELS = [
 
   // ---------------- WINTER: put it all together ----------------
   {
-    id: 'frosty-peaks', name: 'Frosty Peaks', season: 'winter', par: 65,
+    id: 'frosty-peaks', name: 'Frosty Peaks', season: 'winter', par: 72,
     blurb: 'Ice curves, ice-block pistons, a snowy spiral and a big jump.',
     build() {
       const b = new CourseBuilder({ w: 3.6, mat: 'snow', wallMat: 'snow' });
@@ -200,6 +202,7 @@ export const LEVELS = [
       b.tip('Snowbank below. Snow is soft.');
       b.ledge({ fall: 4, gap: 0.3 });
       b.pad({ len: 5.5, w: 5, mat: 'snow', walls: { L: true, R: true } });
+      b.shortcutLoop({ w: 3.4, softMat: 'snow', detour: (bb, L) => bb.peg({ x: -0.8, z: L * 0.3 }).peg({ x: 0.8, z: L * 0.55 }).peg({ x: -0.8, z: L * 0.8 }) });
       b.tip('Icy spiral, rail on the outside only. Tiny tilts!');
       b.spiral({ dir: 'L', turns: 1.25, radius: 7.5, drop: 8, w: 2.8, step: 9, prop: 'tower', mat: 'ice', walls: 'R', wallMat: 'snow' });
       b.straight({ len: 8, drop: 1.6 });

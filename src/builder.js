@@ -29,6 +29,7 @@ export class CourseBuilder {
     this.lowest = Infinity;
     this.path = []; // centre-line waypoints (handy for tests and future ghost/AI)
     this.props = [];
+    this.shortcuts = [];
   }
 
   fwd(h = this.h) { return new THREE.Vector3(Math.sin(h), 0, Math.cos(h)); }
@@ -136,6 +137,29 @@ export class CourseBuilder {
     this.straight({ len: kickLen, drop: -kick, w, mat, wallMat, walls });
     this.path[this.path.length - 1].jump = true;
     this.ledge({ gap, fall: fall + kick });
+    return this;
+  }
+
+  // A fenced straight with a secret. The course loops round (three right turns) and comes back
+  // *underneath* the middle of it on soft ground. Smash the fence there and drop straight down to
+  // skip the loop. Fences that break leave you no tidy-run bonus, so it's a real trade.
+  shortcutLoop({ lenA = 16, w = this.w, dropA = 0.5, loopLen = 9, below = 6.5, softMat = 'hay', fence = 'wood', detour } = {}) {
+    const start = this.p.clone();
+    this.tip('That fence looks flimsy... and what\'s that down there?');
+    this.straight({ len: lenA, drop: dropA, w, walls: true, wallMat: fence });
+    const midY = start.y - dropA / 2;
+    const f0 = this.fwd(this.h), r0 = this.fwd(this.h - Math.PI / 2);
+    this.shortcuts.push({ mid: start.clone().addScaledVector(f0, lenA / 2).setY(midY), right: r0, w });
+    this.turn('R', { w });
+    this.straight({ len: loopLen, drop: 1.0, w });
+    if (detour) detour(this, loopLen);
+    this.turn('R', { w });
+    this.straight({ len: Math.max(2, lenA / 2 - w / 2), drop: 0.6, w });
+    const LB = loopLen + w + 6, dB = 0.4, frac = (w / 2 + loopLen) / LB;
+    const fall = this.p.y - (midY - below) - dB * frac;
+    this.ledge({ fall: Math.max(0, fall), gap: 0.2 });
+    this.turn('R', { w, mat: softMat });
+    this.straight({ len: LB, drop: dB, w, mat: softMat });
     return this;
   }
 
@@ -288,7 +312,7 @@ export class CourseBuilder {
     return {
       pan,
       boxes: this.boxes, cyls: this.cyls, movers: this.movers, tips: this.tips, decor: this.decor,
-      spawn: this.spawn, finish: this.finishZone, killY: pan.y, path: this.path, props: this.props,
+      spawn: this.spawn, finish: this.finishZone, killY: pan.y, path: this.path, props: this.props, shortcuts: this.shortcuts,
     };
   }
 }

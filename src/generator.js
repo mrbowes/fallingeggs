@@ -246,10 +246,12 @@ export function randomLevel(seed, diff) {
           return dir;
         },
       };
-      const b = new CourseBuilder({ w: D.w, mat: t.ground, wallMat: diff === 2 && season !== 'winter' ? 'wood' : t.wall });
+      // fence toughness by difficulty: sturdy hedges (3 hits), seasonal fences (1-2), flimsy one-hit pickets
+      const wallMat = [ 'hedge', t.wall, season === 'winter' ? 'snow' : 'picket1' ][diff];
+      const b = new CourseBuilder({ w: D.w, mat: t.ground, wallMat });
       const h0 = rr() * Math.PI * 2;
       b.start({ y: 60 + D.pieces * 5, mat: 'hay', w: D.w + 0.8, heading: h0 });
-      b.tip(`${name}: ${D.name} random course. Good luck!`, 5);
+      b.tip(`${name}: ${D.name} random course. ${['Sturdy hedges today.', 'Good luck!', 'Flimsy fences: one knock and they\'re gone.'][diff]}`, 5);
       b.straight({ len: 8, drop: 0.8, w: D.w + 0.4 });
 
       const usedTips = new Set();

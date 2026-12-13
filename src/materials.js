@@ -24,6 +24,7 @@ export const SURFACES = {
   mitt:   { friction: 0.95, restitution: 0.0,  hard: 0.1,  color: 0xd8443a, tex: 'mitt' },
   // soft walls for the early courses
   hedge:  { friction: 0.8,  restitution: 0.3,  hard: 0.3,  color: 0x3f9f45, tex: 'hedge' },
+  picket1:{ friction: 0.75, restitution: 0.12, hard: 0.72, color: 0xc98b55, tex: 'wood' },
   haybale:{ friction: 0.9,  restitution: 0.15, hard: 0.3,  color: 0xe8c04f, tex: 'hay' },
 };
 
