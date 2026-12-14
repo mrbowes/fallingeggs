@@ -9,7 +9,8 @@ export class Audio {
     // music: 'synth' (the built-in chiptune, default) or 'track' (the recorded loop)
     this.musicMode = 'synth';
     try { this.musicMode = localStorage.getItem('fallingeggs.music') === 'track' ? 'track' : 'synth'; } catch { /* ignore */ }
-    this.trackUrl = new URL('music/theme-loop.flac', document.baseURI).href;
+    // versioned so phones fetch a new recording instead of a cached old one
+    this.trackUrl = new URL(`music/theme-loop.flac?v=${encodeURIComponent(__APP_VERSION__)}`, document.baseURI).href;
   }
 
   // Sound button cycles: classic music -> recorded track -> off -> classic

@@ -41,4 +41,4 @@ To replace it, render from Reaper as described above, then either:
 - render straight to **FLAC, 16-bit, 44.1 kHz** and save it over `public/music/theme-loop.flac`, or
 - send the WAV over and it can be converted.
 
-The current file had a 6 ms fade added to its last few milliseconds, because the original render starts silent while its end is still ringing. Rendering the *second* copy of the loop (see step 3) avoids needing that.
+The current file (second recording) was raised 6.6 dB to match the first version's loudness, and had a 6 ms fade added at its very end, because the render starts silent while its end is still ringing. Rendering the *second* copy of the loop (see step 3) avoids needing the fade.
