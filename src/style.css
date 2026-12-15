@@ -218,13 +218,14 @@ h3 { font: 12px var(--pix); margin: 4px 0 10px; text-align: left; }
 
 /* season groups on the title screen */
 /* season tabs */
-.season-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: -3px; position: relative; z-index: 1; }
+.season-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: 6px; margin-bottom: -3px; position: relative; z-index: 1; }
 .stab {
   font: 600 15px var(--round); color: var(--ink); min-height: 46px; padding: 8px 4px; cursor: pointer;
   border: 3px solid var(--ink); border-bottom: 0; border-radius: 14px 14px 0 0; opacity: .72;
-  transform: translateY(4px); transition: transform .12s, opacity .12s;
+  margin: 4px 0 3px; min-height: 42px; transition: opacity .12s;
 }
-.stab[aria-selected="true"] { opacity: 1; transform: none; }
+/* unselected tabs stop exactly at the list's top border; the selected one covers it */
+.stab[aria-selected="true"] { opacity: 1; margin: 0; min-height: 49px; }
 .stab:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
 .stab.spring { background: #ffc0dd; } .stab.summer { background: #ffd23c; }
 .stab.fall { background: #ff9e6b; } .stab.winter { background: #cfe3ff; }
