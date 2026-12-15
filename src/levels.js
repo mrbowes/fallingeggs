@@ -17,7 +17,6 @@ export const LEVELS = [
     build() {
       const b = new CourseBuilder({ w: 4.6, mat: 'grass', wallMat: 'hedge', wallH: 0.6 });
       b.start({ y: 40, mat: 'hay', w: 5, len: 4.5 });
-      b.tip('You tilt the world, not the egg. Tilt your phone, drag, or use WASD, arrows or a gamepad.', 5);
       b.straight({ len: 12, drop: 1.0 });
       b.turn('R');
       b.tip('Eggs are lopsided, so they roll in curves. Steer gently.');

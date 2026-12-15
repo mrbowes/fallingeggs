@@ -495,6 +495,7 @@ function startGoal() {
   world3.add(hatch.group);
   ring.visible = false;
   hideTip();
+  if (egg.buttered) showTip('BUTTERED! You slid all the way to the nest.');
 }
 
 function updateHatch(dt) {
@@ -834,20 +835,21 @@ function lostEgg() {
   ui('danger').classList.add('hidden');
 }
 
-// Secret: land on the butter and it pops you back up to where you fell from.
+// Secret: land on the butter and it slides you all the way to the finish nest.
 function butterSave() {
   egg.butterUsed = true;
-  const safe = egg.safe ?? { pos: course.spawn.pos.clone(), yaw: course.spawn.heading };
-  egg.body.setTranslation({ x: safe.pos.x, y: safe.pos.y + 0.8, z: safe.pos.z }, true);
-  egg.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+  egg.buttered = true;
+  const f = course.finish;
+  const fwd = new THREE.Vector3(Math.sin(f.heading), 0, Math.cos(f.heading));
+  const at = f.gate.clone().addScaledVector(fwd, 0.9);
+  egg.body.setTranslation({ x: at.x, y: at.y + 0.6, z: at.z }, true);
+  egg.body.setLinvel({ x: fwd.x * 2, y: 0, z: fwd.z * 2 }, true);
   egg.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-  camYaw = safe.yaw;
+  camYaw = f.heading;
   const bm = course.pan.butter.mesh; bm.scale.y = 0.5; bm.position.y = 0.6; // it melted a bit
-  state = 'play';
-  timerOn = true;
+  state = 'play'; // the finish gate picks it up on the next frame and the hatch begins
   audio.butter?.();
   shake = 0.2;
-  showTip('BUTTERED! The butter broke your fall. (Once per egg.)');
 }
 
 function fryEgg(pos) {
