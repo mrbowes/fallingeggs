@@ -59,7 +59,8 @@ Pushing to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`
 | `src/seasons.js` | Season looks, scenery, props and weather |
 | `src/walls.js` | Breakable wall panels, durability, damage and debris |
 | `src/generator.js` | Random course generator, course codes and par estimates |
-| `music/` | The theme as MIDI, plus notes for recording a replacement loop in Reaper |
+| `src/songs.js` | The four season tunes (synth and MIDI both read these) |
+| `music/` | Season tunes as MIDI, plus notes for recording your own versions in Reaper |
 | `src/coop2d.js` | The Coop, top-down pixel art: tiles, sprites painted in code, hatchling behaviour |
 | `src/coop.js` | The Coop, 3D version |
 | `src/egg.js` | Egg profile, physics hull, crack-texture painting, splat effect, hatch halves |

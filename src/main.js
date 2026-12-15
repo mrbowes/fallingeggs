@@ -973,7 +973,7 @@ function startLevel(i) {
   ui('hud-level').textContent = lvl.random ? `${lvl.name} \u00b7 ${lvl.code}` : lvl.name;
   ui('hud-time').textContent = fmtTime(0);
   ui('danger').classList.add('hidden');
-  audio.stopMusic(); audio.startMusic(lvl.random ? (lvl.seed % 5) + 1 : LEVELS.indexOf(lvl) + 1);
+  audio.stopMusic(); audio.startMusic(lvl.season);
   input.calibrate();   // however the phone is held now is "level"
   keepAwake(true);
 }
@@ -1153,7 +1153,7 @@ function openCoop() {
   hint.textContent = coopView === '2d' ? 'Drag to look around. Pinch or scroll to zoom.' : 'Drag to look around. Pinch or scroll to zoom. WASD to wander.';
   clearTimeout(openCoop.t); openCoop.t = setTimeout(() => (hint.style.opacity = 0), 5000);
   show('scr-coop');
-  if (!audio.musicOn) audio.startMusic(5);
+  if (!audio.musicOn) audio.startMusic('spring');
 }
 function closeCoop() {
   if (state !== 'coop') return;
@@ -1202,7 +1202,7 @@ ui('btn-mute').onclick = () => {
   audio.unlock();
   audio.cycleSound();
   soundBtn();
-  if (!audio.muted) { audio.click(); if (!audio.musicOn) audio.startMusic(audio.wantMusic || 1); }
+  if (!audio.muted) { audio.click(); if (!audio.musicOn) audio.startMusic(audio.wantMusic || 'spring'); }
 };
 soundBtn();
 ui('version').textContent = `v${__APP_VERSION__}`;

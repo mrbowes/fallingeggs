@@ -1,3 +1,9 @@
+import { SONGS, songSteps } from './songs.js';
+
+// Recorded versions of the season songs (made in a DAW from the MIDI exports). A season without
+// one plays its synth tune even in "new track" mode.
+const TRACKS = { spring: 'music/theme-loop.flac' };
+
 // Tiny WebAudio synth: knocks, cracks, splats, fanfares and a chiptune loop.
 
 export class Audio {
@@ -10,7 +16,8 @@ export class Audio {
     this.musicMode = 'synth';
     try { this.musicMode = localStorage.getItem('fallingeggs.music') === 'track' ? 'track' : 'synth'; } catch { /* ignore */ }
     // versioned so phones fetch a new recording instead of a cached old one
-    this.trackUrl = new URL(`music/theme-loop.flac?v=${encodeURIComponent(__APP_VERSION__)}`, document.baseURI).href;
+    this.trackBufs = {};
+    this.trackLoads = {};
   }
 
   // Sound button cycles: classic music -> recorded track -> off -> classic
@@ -28,28 +35,31 @@ export class Audio {
   }
 
   // The recorded loop: fetched once, decoded, looped sample-accurately.
-  async _playTrack() {
+  async _playTrack(season) {
+    // versioned URL so phones fetch a new recording instead of a cached old one
+    const url = new URL(`${TRACKS[season]}?v=${encodeURIComponent(__APP_VERSION__)}`, document.baseURI).href;
     try {
-      if (!this.trackBuf) {
-        if (!this._trackLoad) this._trackLoad = fetch(this.trackUrl).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      if (!this.trackBufs[url]) {
+        if (!this.trackLoads[url]) this.trackLoads[url] = fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
           .then((b) => new Promise((res, rej) => this.ctx.decodeAudioData(b, res, rej)));
-        this.trackBuf = await this._trackLoad;
+        this.trackBufs[url] = await this.trackLoads[url];
       }
-      if (this.musicMode !== 'track' || !this.musicOn || this._track) return;
+      if (this.musicMode !== 'track' || !this.musicOn || this._track || this.wantMusic !== season) return;
       const src = this.ctx.createBufferSource();
-      src.buffer = this.trackBuf; src.loop = true;
+      src.buffer = this.trackBufs[url]; src.loop = true;
       const g = this.ctx.createGain(); g.gain.value = 0;
       g.gain.setTargetAtTime(1, this.ctx.currentTime, 0.25);
       src.connect(g).connect(this.trackGain);
       src.start();
       this._track = { src, g };
     } catch (e) {
-      // couldn't load or decode it: fall back to the built-in music
-      console.warn('Recorded music unavailable, using the classic tune.', e);
-      this._trackLoad = null;
-      if (this.musicMode === 'track' && this.musicOn) { this.musicOn = false; const m = this.musicMode; this.musicMode = 'synth'; this.startMusic(this.wantMusic); this.musicMode = m; }
+      // couldn't load or decode it: fall back to the synth version of the same song
+      console.warn('Recorded music unavailable, using the synth tune.', e);
+      delete this.trackLoads[url];
+      if (this.musicMode === 'track' && this.musicOn && !this._track) this._playSynth(season);
     }
   }
+
 
   unlock() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
@@ -181,37 +191,65 @@ export class Audio {
     });
   }
 
-  // --- music: 2-voice loop, different key per course ---
-  startMusic(root = 0) {
-    this.wantMusic = root || 1;
+  // --- music: one song per season (see songs.js) ---
+  startMusic(season = 'spring') {
+    if (!SONGS[season]) season = 'spring';
+    this.wantMusic = season;
     if (!this.ctx || this.musicOn) return;
     this.musicOn = true;
-    if (this.musicMode === 'track') { this._playTrack(); return; }
-    const scale = [0, 2, 4, 7, 9, 12, 14, 16];
-    const melody = [0, 2, 4, 2, 5, 4, 2, -1, 3, 4, 5, 7, 5, 4, 2, -1, 0, 2, 4, 5, 4, 2, 0, -1, 1, 2, 3, 2, 1, 0, -1, -1];
-    const bass = [0, 0, 3, 3, 4, 4, 3, 3];
-    const base = 392 * Math.pow(2, (((this.wantMusic - 1) % 5) * 2) / 12);
-    const step = 60 / 132 / 2;
-    let i = 0, next = this.ctx.currentTime + 0.1;
+    if (this.musicMode === 'track' && TRACKS[season]) this._playTrack(season);
+    else this._playSynth(season);
+  }
+
+  _playSynth(season) {
+    const song = SONGS[season];
+    const step = 60 / song.bpm / 2;                 // one eighth note, in seconds
+    const loopLen = songSteps(song) * step;
+    const events = [];
+    for (const v of ['lead', 'bass']) for (const n of song[v].notes) events.push({ at: n[0], v: song[v], n });
+    for (const h of song.hats) events.push({ at: h[0], h });
+    events.sort((a, b) => a.at - b.at);
+    const swingAt = (st) => st * step + (song.swing && st % 2 === 1 ? song.swing * step : 0);
+    let loopStart = this.ctx.currentTime + 0.1, i = 0;
     const tick = () => {
       if (!this.musicOn) return;
-      while (next < this.ctx.currentTime + 0.25) {
-        const m = melody[i % melody.length];
-        const when = next - this.ctx.currentTime;
-        if (m >= 0) this._tone(base * Math.pow(2, scale[m] / 12), step * 0.9, 'square', 0.25, when, undefined, this.mus);
-        if (i % 4 === 0) this._tone((base / 4) * Math.pow(2, scale[bass[(i / 4) % bass.length]] / 12), step * 3.5, 'triangle', 0.5, when, undefined, this.mus);
-        if (i % 2 === 1) {
-          const c = this.ctx, t = next;
-          const s = c.createBufferSource(); s.buffer = this.noise;
-          const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000;
-          const g = c.createGain(); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
-          s.connect(f).connect(g).connect(this.mus); s.start(t); s.stop(t + 0.05);
-        }
-        next += step; i++;
+      const now = this.ctx.currentTime;
+      for (;;) {
+        const e = events[i];
+        const t = loopStart + swingAt(e.at);
+        if (t > now + 0.3) break;
+        if (t > now - 0.05) this._musicEvent(e, t - now, step, season);
+        if (++i >= events.length) { i = 0; loopStart += loopLen; }
       }
       this._musT = setTimeout(tick, 60);
     };
     tick();
+  }
+
+  _musicEvent(e, when, step, season) {
+    if (e.h) {
+      const [, vel] = e.h;
+      const c = this.ctx, t = c.currentTime + when;
+      const s = c.createBufferSource(); s.buffer = this.noise;
+      const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = season === 'winter' ? 9000 : 7000;
+      const g = c.createGain(); g.gain.setValueAtTime(0.12 * (vel / 72), t); g.gain.exponentialRampToValueAtTime(0.001, t + (season === 'winter' ? 0.09 : 0.04));
+      s.connect(f).connect(g).connect(this.mus); s.start(t, Math.random()); s.stop(t + 0.12);
+      return;
+    }
+    const v = e.v, [, len, midi, vel] = e.n;
+    const f = 440 * Math.pow(2, (midi - 69) / 12);
+    const gain = v.gain * (vel / 96);
+    const dur = len * step;
+    if (v.env === 'bell') {          // music box: two sines, long ring
+      const ring = Math.max(dur, 0.9);
+      this._tone(f, ring, 'sine', gain, when, undefined, this.mus);
+      this._tone(f * 2, ring * 0.6, 'sine', gain * 0.3, when, undefined, this.mus);
+    } else if (v.env === 'pluck') {  // quick decay, like a steel drum
+      this._tone(f, Math.min(dur * v.gate, 0.3), v.wave, gain, when, undefined, this.mus);
+      this._tone(f * 2, 0.08, 'triangle', gain * 0.25, when, undefined, this.mus);
+    } else {
+      this._tone(f, dur * v.gate, v.wave, gain, when, undefined, this.mus);
+    }
   }
   stopMusic() {
     this.musicOn = false; clearTimeout(this._musT);

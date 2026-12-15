@@ -1,44 +1,33 @@
 # Music
 
-`falling-eggs-theme-G.mid` is the in-game chiptune loop exactly as the game plays it (from `startMusic` in `src/audio.js`):
+Each season has its own tune. The notes live in **`src/songs.js`**: the game's synth plays them, and `tools/export-midi.mjs` writes the same notes out as MIDI, so the two always match.
 
-- 132 BPM, 4/4, a 4-bar loop (7.27 seconds), in G major pentatonic
-- Track 1, **Lead:** a square wave in the game (General MIDI program 81, Square Lead)
-- Track 2, **Bass:** a triangle wave, two octaves below (GM program 39, Synth Bass 1)
-- Track 3, **Hi-hat:** filtered noise on the off-beats (GM drums, channel 10, note 42)
+| Season | Tune | Feel | Tempo | Loop |
+| --- | --- | --- | --- | --- |
+| Spring | Coop Hill Hop | The original tune: bright G major pentatonic | 132 BPM, 4/4 | 4 bars, 7.27 s |
+| Summer | Beach Hop | Sunny calypso shuffle in C major, 3+3+2 rhythm, plucky steel-drum lead | 144 BPM, 4/4 | 8 bars, 13.33 s |
+| Fall | Harvest Swing | Cosy swing in A minor, walking bass, soft flute-like lead | 112 BPM, 4/4 (swung) | 8 bars, 17.14 s |
+| Winter | Frosty Waltz | Music-box waltz in E minor, oom-pah-pah bass, sleigh-bell ticks | 100 BPM, 3/4 | 8 bars, 14.40 s |
 
-`falling-eggs-theme-G-x4.mid` is the same loop repeated four times, which is easier to arrange over.
+## MIDI files
 
-`make_midi.py` regenerates both files (`pip install mido`, then `python3 make_midi.py music`).
+`music/midi/` has, for every season:
+- `<season>-<tune>.mid`: one loop, exactly as the game plays it
+- `<season>-<tune>-x4.mid`: four loops back to back, easier to arrange over
 
-## Keys used in game
+Each file has three tracks (lead, bass, drums) plus tempo and time signature. Harvest Swing's swing is written into the note timings. Winter's drum track uses the General MIDI jingle bell (note 83); the others use a closed hi-hat (note 42).
 
-The game transposes the same loop per course:
+To regenerate after editing `src/songs.js`, run `node tools/export-midi.mjs`.
 
-| Courses | Key |
-| --- | --- |
-| Coop Hill, Harvest Swing | G (as exported) |
-| Blossom Bend, Frosty Peaks | A (+2) |
-| Sunny Spiral, Sunny Side Down | B (+4) |
-| Beach Hop | C# (+6) |
-| Crackle Canyon, the Coop | D# (+8) |
+## Recorded versions
 
-## Making a recorded loop in Reaper
+On the title screen, the Sound button cycles **classic** (the synth tunes, the default), **new track** (recordings) and **off**. In "new track" mode a season plays its recording if it has one, and its synth tune otherwise. Right now only Spring has a recording: `public/music/theme-loop.flac`.
 
-1. Drag the .mid file into Reaper. Choose "Import tempo map" so the project is set to 132 BPM.
-2. Put an instrument plugin on each track and change the notes as much as you like.
-3. **For a seamless loop**, the loop should be a whole number of bars. Make two copies of it back to back. Set the time selection to exactly the second copy.
-4. Go to File, then Render. Set **Bounds** to *Time selection* and leave **Tail** unchecked. Rendering the second copy means its start already holds the reverb and release tails from the first copy, so the end flows straight back into the start.
-5. Render as **WAV, 44.1 kHz, 24-bit**. Avoid MP3 for the master: MP3 adds a little silence at the start and end, which causes a click or gap when it loops.
+To add one for another season:
+1. Import that season's MIDI into Reaper and choose "Import tempo map", so the project picks up the tempo (and, for Winter, the 3/4 time).
+2. Arrange it with your instruments, keeping the length to whole loops.
+3. **For a seamless loop**, place two copies back to back and set the time selection to exactly the second copy. Render with **Bounds: Time selection** and the tail option off. The second copy's start then already holds the reverb and release tails from the first copy, so its end flows straight back into its start.
+4. Render as **FLAC, 16-bit, 44.1 kHz** (or WAV and send it over). Avoid MP3: it adds a little silence at both ends, which causes a gap or click when it loops.
+5. Save it as `public/music/theme-<season>.flac` (for example `theme-summer.flac`) and add a line for it to `TRACKS` at the top of `src/audio.js`.
 
-Commit the WAV to this folder, or send it over. The game can then play it with sample-accurate looping and a compressed copy for the web.
-
-## The recorded track in the game
-
-`public/music/theme-loop.flac` is the recorded loop (16 bars, 29.09 s). On the title screen, the Sound button cycles between **classic** (the built-in chiptune, the default), **new track** (this file) and **off**. The track is lossless FLAC, so it loops with no gap, and it only downloads when someone picks it. If a browser can't decode it, the game falls back to the classic tune.
-
-To replace it, render from Reaper as described above, then either:
-- render straight to **FLAC, 16-bit, 44.1 kHz** and save it over `public/music/theme-loop.flac`, or
-- send the WAV over and it can be converted.
-
-The current file (second recording) was raised 6.6 dB to match the first version's loudness, and had a 6 ms fade added at its very end, because the render starts silent while its end is still ringing. Rendering the *second* copy of the loop (see step 3) avoids needing the fade.
+The current Spring recording was raised 6.6 dB to match the first version's loudness, and had a 6 ms fade added at its very end, because the render starts silent while its end is still ringing. Rendering the second copy (step 3) avoids needing the fade.
