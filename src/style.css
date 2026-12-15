@@ -305,3 +305,19 @@ body:has(#scr-title.hidden) #version { display: none; }
   #tip { bottom: auto; top: 84px; }
   #danger { top: 30%; }
 }
+
+/* pixel-art title banner, edge to edge across the top of the menu card */
+h1.title-banner { margin: -26px -26px 18px; padding: 0; text-shadow: none; line-height: 0; border-bottom: 4px solid var(--ink); border-radius: 22px 22px 0 0; overflow: hidden; }
+h1.title-banner img { display: block; width: 100%; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; user-select: none; -webkit-user-drag: none; }
+@media (max-width: 600px) { h1.title-banner { font-size: 0; } }
+
+/* short landscape screens (phones on their side): banner on the left, menu scrolls on the right */
+@media (orientation: landscape) and (max-height: 560px) {
+  .title-panel { width: min(920px, 100%); height: calc(100vh - 32px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 1fr);
+    gap: 0 18px; padding: 0 0 0 0; overflow: hidden; }
+  h1.title-banner { margin: 0; height: 100%; border-bottom: 0; border-right: 4px solid var(--ink); border-radius: 22px 0 0 22px;
+    background: #6fc0ff; display: grid; align-items: end; }
+  /* whole picture, sat on the bottom; the solid sky above matches its top row */
+  h1.title-banner img { width: 100%; height: auto; max-height: 100%; object-fit: contain; object-position: 50% 100%; }
+  .title-menu { overflow: auto; padding: 16px 16px 16px 0; }
+}
