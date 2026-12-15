@@ -11,6 +11,7 @@ export class Input {
     this.stick = document.getElementById('stick');
     this.knob = document.getElementById('stick-knob');
     this.enabled = false;
+    this.touchCam = 0; // set by the on-screen camera buttons
 
     // ---- phone tilt ----
     this.motion = { on: false, ok: false, beta: 0, gamma: 0, b0: null, g0: null, angle: 0, got: false };
@@ -122,6 +123,7 @@ export class Input {
     if (k.has('KeyS') || k.has('ArrowDown')) y -= 1;
     if (k.has('KeyQ')) cam -= 1;
     if (k.has('KeyE')) cam += 1;
+    cam += this.touchCam;
 
     if (this.drag) {
       const R = 60;

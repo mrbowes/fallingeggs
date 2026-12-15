@@ -18,7 +18,7 @@ Pushing to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`
 | --- | --- | --- | --- |
 | Tilt the world | WASD / arrow keys | Left stick or d-pad | Drag anywhere, or tilt the phone |
 | Hop / nudge | Space | A / B | HOP button, or shake the phone |
-| Turn the camera | Q / E | Right stick or bumpers | |
+| Turn the camera | Q / E | Right stick or bumpers | Hold the curved-arrow buttons |
 | Restart | R | Y / Triangle | |
 | Pause | Esc / P | Start | II button |
 | Recenter phone tilt | | | Recenter button |

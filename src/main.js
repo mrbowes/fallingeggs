@@ -897,7 +897,6 @@ function showSplat(title, sub, delay) {
     ui('splat-title').textContent = title;
     ui('splat-sub').textContent = sub;
     show('scr-splat');
-    ui('btn-retry').focus();
   }, delay);
 }
 
@@ -919,7 +918,6 @@ function showHatchCard() {
   const last = levelIndex >= LEVELS.length - 1;
   ui('btn-next').textContent = curLevel.random ? 'New random course' : last ? 'Back to start' : 'Next course';
   show('scr-hatch');
-  ui('btn-next').focus();
 }
 
 let seasonTab = 'spring'; // the title screen opens on Spring
@@ -970,6 +968,7 @@ function startLevel(i) {
   show(null);
   ui('hud').classList.remove('hidden');
   ui('btn-hop').classList.toggle('hidden', !touchy);
+  ui('cam-btns').classList.toggle('hidden', !touchy);
   ui('hud-level').textContent = lvl.random ? `${lvl.name} \u00b7 ${lvl.code}` : lvl.name;
   ui('hud-time').textContent = fmtTime(0);
   ui('danger').classList.add('hidden');
@@ -998,7 +997,6 @@ function pause() {
   if (state !== 'play') return;
   state = 'paused';
   show('scr-pause');
-  ui('btn-resume').focus();
 }
 function resume() {
   if (state !== 'paused') return;
@@ -1105,6 +1103,15 @@ async function setTilt(want) {
 tiltBtns.forEach((b) => (b.onclick = () => { audio.unlock(); audio.click(); setTilt(!input.motion.on); }));
 ui('btn-hop').addEventListener('pointerdown', (e) => { e.preventDefault(); audio.unlock(); hop(); });
 input.onJolt = () => hop();
+// hold-to-turn camera buttons for touch screens (same as Q / E)
+for (const [id, dir] of [['cam-l', -1], ['cam-r', 1]]) {
+  const b = ui(id);
+  const on = (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); input.touchCam = dir; b.classList.add('on'); };
+  const off = () => { if (input.touchCam === dir) input.touchCam = 0; b.classList.remove('on'); };
+  b.addEventListener('pointerdown', on);
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, off);
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+}
 ui('btn-recenter').onclick = () => { input.calibrate(); audio.click(); showTip('Recentered: this is level now.'); };
 // re-enable a saved preference on the first tap (iOS needs a tap to ask)
 function resumeTiltPref() { if (tiltPref && !input.motion.on && touchy) setTilt(true); }
@@ -1128,7 +1135,7 @@ ui('btn-how').onclick = () => { audio.unlock(); audio.click(); show('scr-how'); 
 ui('btn-nest').onclick = () => { audio.unlock(); audio.click(); renderNest(); show('scr-nest'); };
 ui('nest-grid').addEventListener('click', (e) => {
   const b = e.target.closest('[data-dex]');
-  if (b) { audio.click(); renderDex(b.dataset.dex); show('scr-dex'); ui('dex-back').focus(); }
+  if (b) { audio.click(); renderDex(b.dataset.dex); show('scr-dex'); }
 });
 ui('dex-back').onclick = () => { audio.click(); renderNest(); show('scr-nest'); };
 
