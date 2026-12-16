@@ -327,9 +327,12 @@ function campfire(g, R, r, anim, heading) {
   const logM = lam(0x7a4a2c);
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2;
-    const log = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.07, R * 0.08, R * 1.15, 8), logM);
-    log.position.set(Math.cos(a) * R * 0.32, ground + R * 0.36, Math.sin(a) * R * 0.32);
-    log.lookAt(0, ground + R * 0.9, 0); log.rotateX(Math.PI / 2);
+    // each log runs from the snow up to just under the pan's base, never through it
+    const lo = new THREE.Vector3(Math.cos(a) * R * 0.5, ground, Math.sin(a) * R * 0.5);
+    const hi = new THREE.Vector3(Math.cos(a) * R * 0.1, TOP - 1.5, Math.sin(a) * R * 0.1);
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.07, R * 0.08, lo.distanceTo(hi), 8), logM);
+    log.position.copy(lo).add(hi).multiplyScalar(0.5);
+    log.lookAt(hi); log.rotateX(Math.PI / 2);
     g.add(log);
   }
   for (let i = 0; i < 18; i++) {
