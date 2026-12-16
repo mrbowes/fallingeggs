@@ -30,7 +30,7 @@ def season_tree(c, x, y, kind):
                 hw = int(w * (k + 1) / 5)
                 c.rect(x - hw, yy - 4 + k, 2 * hw + 1, 1, hx('#2f6d4a') if k > 1 else hx('#ffffff'))
         return
-    canopy = {0: ('#d0668f', '#f29cc0', '#ffd0e4'), 1: ('#2f7d35', '#43a047', '#66c35a'), 2: ('#c4541f', '#e8873a', '#ffbf5a')}[kind]
+    canopy = {0: ('#d0668f', '#f29cc0', '#ffd0e4'), 1: ('#2f7d35', '#43a047', '#66c35a'), 2: ('#c4541f', '#e8873a', '#ffbf5a'), 4: ('#6a3fb0', '#9b6fe0', '#d2bdfc')}[kind]
     c.rect(x - 2, y - 7, 4, 8, INK); c.rect(x - 1, y - 7, 2, 7, hx('#7a4a2c'))
     cy = y - 12
     c.ellipse(x, cy, 8, 7, INK); c.ellipse(x, cy, 7, 6, hx(canopy[0])); c.ellipse(x - 1, cy - 1, 5, 4, hx(canopy[1])); c.ellipse(x - 2, cy - 2, 2, 2, hx(canopy[2]))
@@ -62,7 +62,7 @@ def seasons_backdrop(c, rnd):
         y0 = top(x); c.px(x, y0 - 1, INK)
         for y in range(y0, 113):
             k = season_at(x, c.w, y); c.px(x, y, hx(SEAS[k][0] if y < y0 + 3 else SEAS[k][1]))
-    for x, k in ((10, 0), (32, 0), (196, 2), (214, 3), (232, 3)):
+    for x, k in ((10, 1), (32, 4), (196, 2), (214, 3), (232, 3)):
         season_tree(c, x, top(x) + 4, k)
     # drifting leaves over autumn, snow over winter, petals over spring
     r = random.Random(7)
@@ -102,6 +102,10 @@ def option_f(scale_logo=2):
     for yy, xx in zip(*np.where(big[:, :, 3] > 0)): c.a[oy + yy, ox + xx] = big[yy, xx]
     # chick perched on the logo
     sprite(c, CHICK, ox + 41, oy - 7, CPAL)
+    # an egg teetering on the top-right corner of the S, about to tip off
+    ex, ey = ox + 129, oy + 23
+    egg(c, ex, ey, 4, 5, hx('#fbf5ea'))
+    for dx, dy in ((-7, -3), (-7, 0), (7, -4), (7, -1)): c.px(ex + dx, ey + dy, INK)
     # falling egg with speed lines
     fx, fy = 200, 58
     for k, (dx, ln) in enumerate(((-4, 9), (0, 13), (4, 8))):
@@ -111,12 +115,11 @@ def option_f(scale_logo=2):
     for (sx, sy) in ((fx - 9, fy - 2), (fx + 9, fy + 1)):
         c.px(sx, sy, (255, 246, 160)); c.px(sx - 1, sy, (255, 246, 160)); c.px(sx + 1, sy, (255, 246, 160)); c.px(sx, sy - 1, (255, 246, 160)); c.px(sx, sy + 1, (255, 246, 160))
     # eggs in front of the fence, on the grass
-    egg(c, 30, 122, 5, 6.5, hx('#d9a073'), spots=hx('#b97c4f'), rnd=rnd)
     # uncommon / rare hatchlings
     critter(c, 'penguin', 48, 108)
-    critter(c, 'owlet', 76, 116, flip=True)
+    critter(c, 'owlet', 92, 116, flip=True)
     critter(c, 'dino', 112, 109)
-    critter(c, 'bunny', 146, 117, flip=True)
+    critter(c, 'bunny', 155, 117, flip=True)
     critter(c, 'robo', 172, 110, flip=True)
     critter(c, 'turtle', 211, 112, flip=True)
     # nest under the falling egg, with a hatched shell in it
