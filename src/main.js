@@ -815,7 +815,10 @@ function updateRing(p, lv) {
   danger.classList.toggle('hidden', !lethal);
 }
 
+// Course pop-up tips are switched off. Set to true to bring them back.
+const COURSE_TIPS = false;
 function checkTips(p) {
+  if (!COURSE_TIPS) return;
   course.tips.forEach((t, i) => {
     if (tipsShown.has(i)) return;
     if (p.distanceTo(t.pos) < t.r) {
