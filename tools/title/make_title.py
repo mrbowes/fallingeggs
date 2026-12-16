@@ -155,4 +155,85 @@ def option_f(scale_logo=2):
     return c
 
 print('ok')
+def tiny_tree(c, x, y, kind):
+    """A distant tree, a few pixels tall."""
+    if kind == 3:  # snowy pine
+        c.px(x, y, hx('#5a3a1c'))
+        for k, hw in enumerate((0, 1, 1, 2, 2, 3, 3)):
+            for d in range(-hw - 1, hw + 2): c.px(x + d, y - 7 + k, INK)
+        for k, hw in enumerate((0, 1, 1, 2, 2, 3, 3)):
+            for d in range(-hw, hw + 1): c.px(x + d, y - 7 + k, hx('#ffffff') if k in (0, 1, 3) else hx('#2f6d4a'))
+        return
+    dark, lite = {0: ('#d0668f', '#ffb0d0'), 4: ('#6a3fb0', '#b28ef0'), 1: ('#2f7d35', '#5cb84f'), 2: ('#c4541f', '#f0a040')}[kind]
+    c.rect(x - 1, y - 2, 3, 3, INK); c.px(x, y, hx('#5a3a1c')); c.px(x, y - 1, hx('#5a3a1c'))
+    c.ellipse(x, y - 5, 4, 3.5, INK); c.ellipse(x, y - 5, 3, 2.5, hx(dark))
+    c.px(x - 1, y - 6, hx(lite)); c.px(x - 1, y - 5, hx(lite)); c.px(x, y - 6, hx(lite))
+
+def island(c, cx, ty, hw, kind):
+    """A small floating island: seasonal top, rocky underside tapering to a point, one tree."""
+    top_col, top_dark = {0: ('#a6e88a', '#7cc865'), 1: ('#6fd36a', '#4fae4e'), 2: ('#ecc066', '#c98a3a'), 3: ('#ffffff', '#cfdcea')}[kind]
+    depth = int(hw * 0.9) + 3
+    m = np.zeros((c.h, c.w), dtype=bool)
+    for k in range(depth):
+        w = hw if k < 3 else int(hw * (1 - (k - 2) / (depth - 2)) ** 0.8)
+        for x in range(cx - w, cx + w + 1):
+            if 0 <= x < c.w and 0 <= ty + k < c.h: m[ty + k, x] = True
+    for yy, xx in zip(*np.where(outline(m))): c.px(xx, yy, INK)
+    for yy, xx in zip(*np.where(m)):
+        k = yy - ty
+        if k < 2: col = top_col
+        elif k == 2: col = top_dark
+        else: col = '#9a6a44' if (xx * 3 + yy) % 5 else '#7a5034'
+        c.px(xx, yy, hx(col))
+    tree_kind = {0: 0, 1: 1, 2: 2, 3: 3}[kind]
+    tiny_tree(c, cx - hw // 3, ty - 1, tree_kind)
+    if kind == 0: tiny_tree(c, cx + hw // 2, ty - 1, 4)
+
+def round_egg(c, cx, cy, rx, ry, base=(251, 245, 234)):
+    """Egg with a blunt, rounded top (the plain egg() comes to a point at small sizes)."""
+    m = np.zeros((c.h, c.w), dtype=bool)
+    for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
+        v = (y + 0.5 - cy) / ry
+        if abs(v) > 1: continue
+        half = rx * (1 - v * v) ** 0.36 * (1 + 0.08 * v)
+        for x in range(int(cx - half) - 1, int(cx + half) + 2):
+            if abs(x + 0.5 - cx) <= half: m[y, x] = True
+    for yy, xx in zip(*np.where(outline(m))): c.px(xx, yy, INK)
+    b = np.array(base); shade = tuple((b * 0.86).astype(int))
+    for yy, xx in zip(*np.where(m)):
+        u, v = (xx + 0.5 - cx) / rx, (yy + 0.5 - cy) / ry
+        col = shade if u + v > 0.8 else base
+        if (u + 0.4) ** 2 + (v + 0.45) ** 2 < 0.06: col = (255, 255, 255)
+        c.px(xx, yy, col)
+
+def option_compact():
+    """Tight crop: logo with critters on the letters, a thin band of seasonal hills."""
+    c = Canvas(176, 112); rnd = random.Random(3)
+    sky(c, '#6fc0ff', '#dff3ff', band=3)
+    cloud(c, 14, 14, 0.55); cloud(c, 162, 18, 0.6); cloud(c, 88, 104, 0.5); cloud(c, 8, 74, 0.45)
+    # logo
+    L = logo(); big = np.kron(L.a, np.ones((2, 2, 1), dtype=np.uint8))
+    ox, oy = (c.w - big.shape[1]) // 2, 18
+    for yy, xx in zip(*np.where(big[:, :, 3] > 0)):
+        if 0 <= oy + yy < c.h: c.a[oy + yy, ox + xx] = big[yy, xx]
+    # critters perched on the letters
+    critter_plain = lambda name, x, y, flip=False: sprite(c, MAPS[name], x, y, {**PALS[name], 'E': (29, 18, 8)}, flip)
+    critter_plain('dino', ox + 80, oy - 9)                # on the I and N, beside the robot
+    sprite(c, CHICK, ox + 41, oy - 7, CPAL)              # on the first L
+    critter_plain('robo', ox + 98, oy - 10, flip=True)   # on the N and G
+    critter_plain('owlet', ox + 1, oy + 14)              # on the corner of the E
+    tilted_egg(c, ox + 130, oy + 28, 4.2, 5.6, math.radians(38))   # teetering off the S
+    for dx, dy in ((-3, -8), (-4, -6), (10, -9), (11, -7)): c.px(ox + 130 + dx, oy + 28 + dy, INK)
+    # another egg already falling past the S, with speed lines
+    fx, fy = 167, 72
+    for dx, ln, off in ((-3, 8, 2), (0, 12, 0), (3, 7, 3)):
+        for t in range(ln):
+            if t % 4 != 3: c.px(fx + dx, fy - 9 - off - t, (255, 255, 255))
+    round_egg(c, fx, fy, 4.4, 5.6)
+    for sx, sy in ((fx - 7, fy + 2), (fx + 6, fy - 3)):
+        for ddx, ddy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)): c.px(sx + ddx, sy + ddy, (255, 246, 160))
+    return c
+
+here = __import__('os').path.dirname(__file__)
+cc = option_compact(); cc.save(__import__('os').path.join(here, '../../public/title-banner-compact.png'), 1); cc.save('/tmp/compact4x.png', 4)
 c = option_f(); c.save(__import__('os').path.join(__import__('os').path.dirname(__file__), '../../public/title-banner.png'), 1)
