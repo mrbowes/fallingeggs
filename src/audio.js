@@ -21,7 +21,7 @@ export class Audio {
   }
 
   // Sound button cycles: classic music -> recorded track -> off -> classic
-  get soundLabel() { return this.muted ? 'off' : this.musicMode === 'track' ? 'new track' : 'classic'; }
+  get soundLabel() { return this.muted ? 'off' : this.musicMode === 'track' ? 'v2' : 'classic'; }
   cycleSound() {
     if (this.muted) { this.setMuted(false); this.setMusicMode('synth'); }
     else if (this.musicMode === 'synth') this.setMusicMode('track');

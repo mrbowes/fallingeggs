@@ -324,3 +324,15 @@ h1.title-banner img { display: block; width: 100%; height: auto; image-rendering
   h1.title-banner img { width: 100%; height: auto; max-height: 100%; object-fit: contain; object-position: 50% 100%; }
   .title-menu { overflow: auto; padding: 16px 16px 16px 0; }
 }
+
+/* title menu buttons: an even grid so no button wraps onto its own line */
+.menu-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.menu-row .btn { white-space: nowrap; padding: 13px 8px; }
+.menu-row:has(#btn-tilt:not(.hidden)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 480px) {
+  .menu-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .menu-row #btn-mute { grid-column: 1 / -1; }
+  .menu-row:has(#btn-tilt:not(.hidden)) #btn-mute { grid-column: auto; }
+  .menu-row .btn { font-size: 15px; }
+}
+.menu-row #btn-tilt { white-space: normal; line-height: 1.1; }
