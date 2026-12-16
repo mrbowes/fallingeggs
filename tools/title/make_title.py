@@ -85,6 +85,24 @@ def logo():
     letters(L, m2, (W - m2.shape[1]) // 2 - 1, 15, ['#ffe066', '#ffd23c', '#f5b51f', '#e99a08'], shadow=1, hi='#fff6b8')
     return L
 
+def tilted_egg(c, bx, by, rx, ry, th, base=(251, 245, 234)):
+    """Egg whose bottom point rests at (bx, by), leaning clockwise by th."""
+    cx, cy = bx + ry * math.sin(th), by - ry * math.cos(th)
+    m = np.zeros((c.h, c.w), dtype=bool)
+    for y in range(int(cy - ry - 2), int(cy + ry + 3)):
+        for x in range(int(cx - ry - 2), int(cx + ry + 3)):
+            dx, dy = x + 0.5 - cx, y + 0.5 - cy
+            u = dx * math.cos(th) + dy * math.sin(th); v = (-dx * math.sin(th) + dy * math.cos(th)) / ry
+            if abs(v) <= 1 and abs(u) <= rx * math.sqrt(1 - v * v) * (1 + 0.14 * v) and 0 <= x < c.w and 0 <= y < c.h: m[y, x] = True
+    for yy, xx in zip(*np.where(outline(m))): c.px(xx, yy, INK)
+    b = np.array(base); shade = tuple((b * 0.86).astype(int)); light = (255, 255, 255)
+    for yy, xx in zip(*np.where(m)):
+        dx, dy = xx + 0.5 - cx, yy + 0.5 - cy
+        u = (dx * math.cos(th) + dy * math.sin(th)) / rx; v = (-dx * math.sin(th) + dy * math.cos(th)) / ry
+        col = shade if u + v > 0.8 else base
+        if (u + 0.4) ** 2 + (v + 0.45) ** 2 < 0.06: col = light
+        c.px(xx, yy, col)
+
 def option_f(scale_logo=2):
     c = Canvas(240, 140); rnd = random.Random(1)
     sky(c, '#6fc0ff', '#dff3ff')
@@ -102,10 +120,9 @@ def option_f(scale_logo=2):
     for yy, xx in zip(*np.where(big[:, :, 3] > 0)): c.a[oy + yy, ox + xx] = big[yy, xx]
     # chick perched on the logo
     sprite(c, CHICK, ox + 41, oy - 7, CPAL)
-    # an egg teetering on the top-right corner of the S, about to tip off
-    ex, ey = ox + 129, oy + 23
-    egg(c, ex, ey, 4, 5, hx('#fbf5ea'))
-    for dx, dy in ((-7, -3), (-7, 0), (7, -4), (7, -1)): c.px(ex + dx, ey + dy, INK)
+    # an egg teetering on the top-right corner of the S, leaning off the edge
+    tilted_egg(c, 180, 40, 4.2, 5.6, math.radians(38))
+    for dx, dy in ((-3, -8), (-4, -6), (10, -9), (11, -7)): c.px(180 + dx, 39 + dy, INK)
     # falling egg with speed lines
     fx, fy = 200, 58
     for k, (dx, ln) in enumerate(((-4, 9), (0, 13), (4, 8))):
