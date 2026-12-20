@@ -924,13 +924,17 @@ function hideTip() { ui('tip').classList.remove('on'); tipTimer = 0; }
 const screens = ['scr-title', 'scr-how', 'scr-nest', 'scr-dex', 'scr-coop', 'scr-random', 'scr-pause', 'scr-splat', 'scr-hatch'];
 function show(id) { screens.forEach((s) => ui(s).classList.toggle('hidden', s !== id)); }
 
+let splatShown = false;
 function showSplat(title, sub, delay) {
+  splatShown = false;
   ui('danger').classList.add('hidden');
   setTimeout(() => {
-    if (state !== 'splat' && state !== 'lost') return;
+    const st = state === 'paused' ? pausedFrom : state;
+    if (st !== 'splat' && st !== 'lost') return;
     ui('splat-title').textContent = title;
     ui('splat-sub').textContent = sub;
-    show('scr-splat');
+    splatShown = true;
+    if (state !== 'paused') show('scr-splat');
   }, delay);
 }
 
@@ -1027,16 +1031,20 @@ function toMenu() {
   show('scr-title');
 }
 
+// The menu button also works after a splat: "Back" returns to the splat card.
+let pausedFrom = 'play';
 function pause() {
-  if (state !== 'play') return;
+  if (!['play', 'splat', 'lost'].includes(state)) return;
+  pausedFrom = state;
   state = 'paused';
+  ui('btn-resume').textContent = pausedFrom === 'play' ? 'Resume' : 'Back';
   show('scr-pause');
 }
 function resume() {
   if (state !== 'paused') return;
-  state = 'play';
-  input.calibrate();
-  show(null);
+  state = pausedFrom;
+  if (state === 'play') { input.calibrate(); show(null); }
+  else show(splatShown ? 'scr-splat' : null);
   last = performance.now();
 }
 
@@ -1283,7 +1291,7 @@ input.onKey = (code) => {
   audio.unlock();
   if (code === 'Escape' && state === 'coop') { closeCoop(); return; }
   if (code === 'Escape' || code === 'KeyP') {
-    if (state === 'play') pause(); else if (state === 'paused') resume();
+    if (['play', 'splat', 'lost'].includes(state)) pause(); else if (state === 'paused') resume();
   } else if (code === 'KeyR') {
     if (['play', 'splat', 'lost', 'paused'].includes(state)) startLevel(curLevel);
   } else if (code === 'Space') {
