@@ -7,15 +7,20 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+def envVersionCode = System.getenv("VERSION_CODE")
+def envVersionName = System.getenv("VERSION_NAME")
+def appVersionCode = envVersionCode ? envVersionCode.toInteger() : 1
+def appVersionName = envVersionName ? envVersionName : "1.0"
+
 android {
     namespace = "com.mrbowes.fallingeggs"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.mrbowes.fallingeggs"
         minSdkVersion rootProject.ext.minSdkVersion
-        // CI passes these in; local builds fall back to 1 / package.json-ish defaults
-        versionCode (System.getenv("VERSION_CODE") ?: "1") as Integer
-        versionName System.getenv("VERSION_NAME") ?: "1.0"
+        // CI passes these in; local builds fall back to 1 / "1.0"
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
