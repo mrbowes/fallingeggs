@@ -27,7 +27,7 @@ jobs:
       - run: npm ci
       - run: echo "VERSION_NAME=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
       - run: npm run app:sync
-      - run: sudo xcode-select -s /Applications/Xcode_26.app || sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"; xcodebuild -version
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"; xcodebuild -version   # newest Xcode on the runner
 
       - name: Compile check (simulator, no signing)
         if: env.HAS_APPLE != 'true'
