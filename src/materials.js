@@ -215,6 +215,7 @@ export function surfaceMaterial(name, repeatX = 1, repeatY = 1) {
   if (name === 'jelly') { opts.transparent = true; opts.opacity = 0.85; opts.emissive = new THREE.Color(0x401030); }
   if (name === 'ice') { opts.emissive = new THREE.Color(0x103040); }
   const m = new THREE.MeshLambertMaterial(opts);
+  m.userData.surf = name; // lets New school swap in a photo texture
   matCache[key] = m;
   return m;
 }

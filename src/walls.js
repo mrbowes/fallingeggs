@@ -115,9 +115,11 @@ export class Walls {
     const col = new THREE.Color(p.hp <= 1 ? wear[1] : wear[0]);
     p.mesh.traverse((o) => {
       if (!o.isMesh) return;
-      if (!o.userData.ownMat) { o.material = o.material.clone(); o.userData.ownMat = true; }
-      o.material.color.copy(col);
-      if (o.material.map) o.material.color.multiplyScalar(1.05);
+      if (!o.userData.ownMat) { o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone(); o.userData.ownMat = true; }
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        m.color.copy(col);
+        if (m.map) m.color.multiplyScalar(1.05);
+      }
     });
   }
 

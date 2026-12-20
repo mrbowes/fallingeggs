@@ -4,6 +4,7 @@ import '@fontsource/fredoka/600.css';
 import '@fontsource/fredoka/700.css';
 import * as THREE from 'three';
 import { initPlatform } from './platform.js';
+import { HD, defaultStyle, STYLE_KEY } from './hd.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { SURFACES, surfaceMaterial, getTexture } from './materials.js';
 import { LEVELS } from './levels.js';
@@ -60,10 +61,18 @@ sun.shadow.bias = -0.0015;
 scene.add(sun, sun.target);
 const SUN_DIR = new THREE.Vector3(0.35, 1, 0.25).normalize();
 
+// Visual style: Old school (chunky pixels) or New school (realistic, src/hd.js).
+const hd = new HD({ renderer, scene, camera, sun, hemi, onTooSlow: () => setStyle('retro', { auto: true }) });
+hd.setEnabled(defaultStyle() === 'hd');
+
 function resize() {
   const w = innerWidth, h = innerHeight;
-  const scale = Math.max(1, h / 400);  // ~400px tall internal resolution, upscaled crisp
-  renderer.setSize(Math.round(w / scale), Math.round(h / scale), false);
+  if (hd.enabled) hd.setSize(w, h);
+  else {
+    const scale = Math.max(1, h / 400);  // ~400px tall internal resolution, upscaled crisp
+    renderer.setPixelRatio(1);
+    renderer.setSize(Math.round(w / scale), Math.round(h / scale), false);
+  }
   camera.aspect = w / h;
   camera.fov = w / h < 0.8 ? 70 : 55; // portrait phones need a wider view
   camera.updateProjectionMatrix();
@@ -121,6 +130,7 @@ const coopView = '2d';
 // ---------------- Course building ----------------
 function boxGeometry(hx, hy, hz) {
   const geo = new THREE.BoxGeometry(hx * 2, hy * 2, hz * 2);
+  geo.userData.worldUV = true; // UVs are in world units (1 unit = 1 texture tile)
   const uv = geo.attributes.uv;
   const dims = [[hz, hy], [hz, hy], [hx, hz], [hx, hz], [hx, hy], [hx, hy]]; // +x -x +y -y +z -z
   for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) {
@@ -219,7 +229,11 @@ function buildCourse(index) {
   decoAnim.push(...buildScenery(world3, course, L.season, 100 + (L.random ? L.seed : levelIndex * 31)));
   for (const pr of course.props) world3.add(buildProp(pr.type, pr, L.season));
   ring.visible = false;
+  ring.userData.noHD = true;
   world3.add(ring);
+  const built = course;
+  hd.dressCourse(world3, L.season, () => course === built);
+  hd.resetWatch();
 }
 
 function buildFinish(f) {
@@ -293,6 +307,7 @@ function spawnEgg() {
   const sp = course.spawn;
   const shell = rollShell();
   const visual = new EggVisual(shell);
+  hd.dressEgg(visual);
   world3.add(visual.mesh);
   // lie the egg on its side, long axis across the track, so it rolls (and curves) forward
   const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), sp.heading)
@@ -615,11 +630,13 @@ let menuT = 0;
 
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const rawDt = (now - last) / 1000;
+  const dt = Math.min(0.05, rawDt);
   last = now;
+  if (state === 'play') hd.watch(rawDt);
   input.update();
 
-  if (state === 'paused') { renderer.render(scene, camera); return; }
+  if (state === 'paused') { hd.render(); return; }
   if (state === 'coop') {
     if (coopView === '2d') { coop2d.update(dt); coop2d.render(); }
     else { coop.update(dt); renderer.render(coop.scene, coop.camera); }
@@ -779,7 +796,7 @@ function frame(now) {
   if (state === 'play' || state === 'goal') ui('hud-time').textContent = fmtTime(runTime);
   if (tipTimer > 0) { tipTimer -= dt; if (tipTimer <= 0) hideTip(); }
 
-  renderer.render(scene, camera);
+  hd.render();
 }
 
 // Is there any track just below the egg? (So a bouncy egg low on the finale chute isn't "lost".)
@@ -1215,6 +1232,25 @@ ui('rand-play').onclick = () => {
   startLevel(randomLevel(randSeed, randDiff));
 };
 ui('coop-back').onclick = () => { audio.click(); closeCoop(); };
+// ---------------- Visual style ----------------
+const styleBtn = () => (ui('btn-style').textContent = `Style: ${hd.enabled ? 'New school' : 'Old school'}`);
+function setStyle(style, { auto = false } = {}) {
+  try { localStorage.setItem(STYLE_KEY, style); } catch { /* ignore */ }
+  hd.setEnabled(style === 'hd');
+  if (!hd.enabled) scene.environment = null;
+  resize();
+  styleBtn();
+  if (auto) {
+    // too slow mid-run: keep playing, the course switches over properly next time it's built
+    if (course) course.dirty = true;
+    showTip('Switched to Old school style for smoother play.', 4);
+    return;
+  }
+  if (curLevel) buildCourse(curLevel);
+}
+ui('btn-style').onclick = () => setStyle(hd.enabled ? 'retro' : 'hd');
+styleBtn();
+
 const soundBtn = () => (ui('btn-mute').textContent = `Sound: ${audio.soundLabel}`);
 ui('btn-mute').onclick = () => {
   audio.unlock();

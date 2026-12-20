@@ -1,6 +1,6 @@
 {
   "name": "falling-eggs",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Falling Eggs: tilt the world, roll a fragile egg to the nest, and hatch something.",
   "scripts": {
     "dev": "vite",

@@ -76,7 +76,10 @@ export function buildScenery(group, course, season, seed) {
   const c = box3.getCenter(new THREE.Vector3());
   const size = box3.getSize(new THREE.Vector3());
   const grass = lam(S.island), dirt = lam(S.dirt);
+  grass.userData.surf = season === 'fall' ? 'autumn' : season === 'winter' ? 'snow' : 'meadow';
+  dirt.userData.surf = 'cliff';
   const cloudM = lam(0xffffff, { emissive: 0x404448 });
+  cloudM.userData.hdLook = 'cloud';
   const flowerCols = [0xff6b9d, 0xffd84a, 0xffffff, 0xa98bff].map((x) => lam(x));
 
   for (let i = 0; i < 16; i++) {
@@ -138,18 +141,19 @@ const basic = (color, extra = {}) => new THREE.MeshBasicMaterial({ color, ...ext
 function buildPan(pan, heading, anim, r, season) {
   const g = new THREE.Group();
   const iron = lam(0x34343c), ironLite = lam(0x5c5c68), ironDark = lam(0x22222a);
+  for (const m of [iron, ironLite, ironDark]) m.userData.surf = 'iron';
   const { R } = pan;
   // body and cooking surface
   const base = new THREE.Mesh(new THREE.CylinderGeometry(R + 1.5, R * 0.96, 2.5, 72), ironDark);
   base.position.y = -1.3; g.add(base);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 72), new THREE.MeshPhongMaterial({ color: 0x45454f, shininess: 70, specular: 0x8a8a98, flatShading: true }));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 72), Object.assign(new THREE.MeshPhongMaterial({ color: 0x45454f, shininess: 70, specular: 0x8a8a98, flatShading: true }), { userData: { surf: 'panfloor' } }));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; g.add(floor);
   for (let i = 0; i < 9; i++) {
     const o = new THREE.Mesh(new THREE.CircleGeometry(2 + r() * 6, 16), basic(0xc8b878, { transparent: true, opacity: 0.12, depthWrite: false }));
     o.rotation.x = -Math.PI / 2; const a = r() * 6.28, d = r() * R * 0.8;
     o.position.set(Math.cos(a) * d, 0.03, Math.sin(a) * d); g.add(o);
   }
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(R + 3, R, 5, 72, 1, true), new THREE.MeshLambertMaterial({ color: 0x3a3a44, side: THREE.DoubleSide, flatShading: true }));
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(R + 3, R, 5, 72, 1, true), Object.assign(new THREE.MeshLambertMaterial({ color: 0x3a3a44, side: THREE.DoubleSide, flatShading: true }), { userData: { surf: 'iron' } }));
   wall.position.y = 2.5; g.add(wall);
   const lip = new THREE.Mesh(new THREE.TorusGeometry(R + 3, 0.7, 6, 72), ironLite);
   lip.rotation.x = Math.PI / 2; lip.position.y = 5; g.add(lip);
@@ -218,7 +222,9 @@ function kitchen(g, R, r, anim, heading, season) {
     for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { c.fillStyle = (x + y) % 2 ? (fall ? '#e9c9a0' : '#cfe8f7') : '#fbf7ee'; c.fillRect(x * 32, y * 32, 32, 32); }
     c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(0, 31, 64, 2); c.fillRect(31, 0, 2, 64);
   }, 90);
-  const counter = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshLambertMaterial({ map: tile }));
+  const counterM = new THREE.MeshLambertMaterial({ map: tile });
+  counterM.userData.surf = fall ? 'counterFall' : 'counter';
+  const counter = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), counterM);
   counter.rotation.x = -Math.PI / 2; counter.position.y = TOP - 3.05; g.add(counter);
   const stove = new THREE.Mesh(new THREE.BoxGeometry(R * 4.6, 3, R * 3.2), lam(fall ? 0x2e2a28 : 0xf3efe6));
   const side = heading + Math.PI / 2;
