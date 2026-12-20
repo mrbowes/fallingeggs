@@ -1,4 +1,4 @@
-package com.mrbowes.fallingeggs;
+package com.weirdarcadegames.fallingeggs;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

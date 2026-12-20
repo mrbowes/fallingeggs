@@ -27,7 +27,7 @@ Both stores verify your identity, which can take a few days. If you sign up as a
 2. Fill in the fields:
    - **Platform:** iOS
    - **Name:** Falling Eggs. You can pick another name if it's taken.
-   - **Bundle ID:** `com.mrbowes.fallingeggs`. If it isn't in the list, register it first under *Certificates, Identifiers & Profiles → Identifiers → +*.
+   - **Bundle ID:** `com.weirdarcadegames.fallingeggs`. If it isn't in the list, register it first under *Certificates, Identifiers & Profiles → Identifiers → +*.
    - **SKU:** anything, for example `fallingeggs`.
 
 ### 2b. Create an API key, so GitHub can sign and upload for you

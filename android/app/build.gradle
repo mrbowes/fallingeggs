@@ -13,10 +13,10 @@ def appVersionCode = envVersionCode ? envVersionCode.toInteger() : 1
 def appVersionName = envVersionName ? envVersionName : "1.0"
 
 android {
-    namespace = "com.mrbowes.fallingeggs"
+    namespace = "com.weirdarcadegames.fallingeggs"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.mrbowes.fallingeggs"
+        applicationId "com.weirdarcadegames.fallingeggs"
         minSdkVersion rootProject.ext.minSdkVersion
         // CI passes these in; local builds fall back to 1 / "1.0"
         versionCode appVersionCode

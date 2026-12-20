@@ -8,7 +8,7 @@ export const platform = Capacitor.getPlatform(); // 'web' | 'ios' | 'android'
 // Store pages, filled in once the apps are live. The web version shows a link for each one that is set.
 export const STORE_LINKS = {
   ios: '',      // e.g. https://apps.apple.com/app/id0000000000
-  android: '',  // e.g. https://play.google.com/store/apps/details?id=com.mrbowes.fallingeggs
+  android: '',  // e.g. https://play.google.com/store/apps/details?id=com.weirdarcadegames.fallingeggs
 };
 
 export async function initPlatform(audio) {
