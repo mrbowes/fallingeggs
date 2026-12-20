@@ -34,6 +34,7 @@ const SETS = {
   iron:    { plain: 0x2e2e34, metal: 0.45, rough: 0.6 },     // seasoned cast iron: dark, soft sheen
   panfloor:{ plain: 0x2a2a30, metal: 0.55, rough: 0.45 },
   cliff:   { all: T('forest_ground_04', 3, 0xd9b48c), rough: 1 },
+  stove:   { plain: 0x1b1b20, metal: 0.15, rough: 0.18 },   // glossy black glass cooktop, so it never reads as a hole to the sky
   counter: { all: T('kitchen_wood', 45, 0xfff2e2), rough: 0.8 },
   counterFall: { all: T('kitchen_wood', 45, 0xd8a878), rough: 0.8 },
 };

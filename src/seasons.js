@@ -226,7 +226,9 @@ function kitchen(g, R, r, anim, heading, season) {
   counterM.userData.surf = fall ? 'counterFall' : 'counter';
   const counter = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), counterM);
   counter.rotation.x = -Math.PI / 2; counter.position.y = TOP - 3.05; g.add(counter);
-  const stove = new THREE.Mesh(new THREE.BoxGeometry(R * 4.6, 3, R * 3.2), lam(fall ? 0x2e2a28 : 0xf3efe6));
+  const stoveM = lam(fall ? 0x2e2a28 : 0xf3efe6);
+  stoveM.userData.surf = 'stove';
+  const stove = new THREE.Mesh(new THREE.BoxGeometry(R * 4.6, 3, R * 3.2), stoveM);
   const side = heading + Math.PI / 2;
   stove.position.set(Math.sin(side) * R * 0.75, TOP - 1.55, Math.cos(side) * R * 0.75); stove.rotation.y = heading; g.add(stove);
   grate(g, R, TOP - 0.45);
