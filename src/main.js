@@ -481,6 +481,7 @@ function breakEgg(normal) {
   const pos = new THREE.Vector3(p.x, p.y, p.z);
   const up = normal.lengthSq() > 0 ? normal.clone().normalize() : new THREE.Vector3(0, 1, 0);
   splat = new Splat(world3, pos, up, levelGravity, egg.shell.base);
+  hd.dressSplat(splat);
   world3.remove(egg.visual.mesh);
   physics.removeRigidBody(egg.body);
   egg.body = null;
@@ -796,6 +797,10 @@ function frame(now) {
   if (state === 'play' || state === 'goal') ui('hud-time').textContent = fmtTime(runTime);
   if (tipTimer > 0) { tipTimer -= dt; if (tipTimer <= 0) hideTip(); }
 
+  if (camOverride) { // testing only: look at something from a fixed spot (in level space)
+    camera.position.copy(world3.localToWorld(new THREE.Vector3(...camOverride.pos)));
+    camera.lookAt(world3.localToWorld(new THREE.Vector3(...camOverride.look)));
+  }
   hd.render();
 }
 
@@ -880,6 +885,7 @@ function butterSave() {
 
 function fryEgg(pos) {
   splat = new Splat(world3, pos, new THREE.Vector3(0, 1, 0), levelGravity, egg.shell.base, { fried: true });
+  hd.dressSplat(splat);
   world3.remove(egg.visual.mesh);
   physics.removeRigidBody(egg.body);
   egg.body = null; egg.health = 0;
@@ -1300,7 +1306,10 @@ ui('loading').remove();
 requestAnimationFrame(frame);
 
 // test hook (used by automated checks; harmless in play)
+let camOverride = null;
 window.__fe = {
+  setCam(pos, look) { camOverride = pos ? { pos, look } : null; },
+  scene, world3, lostEgg,
   get state() { return state; }, get egg() { return egg; }, get course() { return course; }, get runTime() { return runTime; },
   get hatch() { return hatch; }, get camYaw() { return camYaw; }, get walls() { return walls; }, get friedCount() { return friedTrail.length + (splat?.fried ? 1 : 0); },
   startLevel, toMenu, input, LEVELS, randomLevel, audio,

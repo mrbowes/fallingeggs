@@ -150,6 +150,7 @@ function buildPan(pan, heading, anim, r, season) {
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; g.add(floor);
   for (let i = 0; i < 9; i++) {
     const o = new THREE.Mesh(new THREE.CircleGeometry(2 + r() * 6, 16), basic(0xc8b878, { transparent: true, opacity: 0.12, depthWrite: false }));
+    o.userData.hdSwap = 'grease';
     o.rotation.x = -Math.PI / 2; const a = r() * 6.28, d = r() * R * 0.8;
     o.position.set(Math.cos(a) * d, 0.03, Math.sin(a) * d); g.add(o);
   }
@@ -173,8 +174,10 @@ function buildPan(pan, heading, anim, r, season) {
   // a big pat of butter, melting. (Land on it and it saves you. Shh.)
   const ba = heading + 2.2, bx = Math.sin(ba) * R * 0.45, bz = Math.cos(ba) * R * 0.45;
   const puddle = new THREE.Mesh(new THREE.CircleGeometry(9, 20), basic(0xffe27a, { transparent: true, opacity: 0.55, depthWrite: false }));
+  puddle.userData.hdSwap = 'butterPuddle';
   puddle.rotation.x = -Math.PI / 2; puddle.position.set(bx, 0.05, bz); g.add(puddle);
   const butter = new THREE.Mesh(new THREE.BoxGeometry(9, 2.4, 6.5), lam(0xfff1a8, { emissive: 0x2a2400 }));
+  butter.userData.hdSwap = 'butter';
   butter.position.set(bx, 1.1, bz); butter.rotation.y = 0.5; g.add(butter);
   pan.butter = { x: pan.x + bx, z: pan.z + bz, rot: 0.5, hx: 4.5, hz: 3.25, top: pan.y + 2.3, mesh: butter };
   // steam
@@ -237,11 +240,12 @@ function kitchen(g, R, r, anim, heading, season) {
   const kx = Math.sin(side) * R * 2.9, kz = Math.cos(side) * R * 2.9;
   const kettle = new THREE.Group();
   const col = fall ? 0xe07a2f : 0xe8493f;
-  const body = new THREE.Mesh(new THREE.SphereGeometry(R * 0.5, 18, 12), lam(col)); body.scale.y = 0.8; body.position.y = R * 0.38; kettle.add(body);
-  const lid = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.22, R * 0.28, R * 0.08, 16), lam(col)); lid.position.y = R * 0.78; kettle.add(lid);
+  const enamel = lam(col); enamel.userData.hdLook = 'enamel';
+  const body = new THREE.Mesh(new THREE.SphereGeometry(R * 0.5, 18, 12), enamel); body.scale.y = 0.8; body.position.y = R * 0.38; kettle.add(body);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.22, R * 0.28, R * 0.08, 16), enamel); lid.position.y = R * 0.78; kettle.add(lid);
   const knob = new THREE.Mesh(new THREE.SphereGeometry(R * 0.06, 8, 6), lam(0x2b2b2b)); knob.position.y = R * 0.85; kettle.add(knob);
   const hdl = new THREE.Mesh(new THREE.TorusGeometry(R * 0.3, R * 0.035, 6, 16, Math.PI), lam(0x2b2b2b)); hdl.position.y = R * 0.78; kettle.add(hdl);
-  const spout = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.04, R * 0.1, R * 0.5, 8), lam(col)); spout.position.set(R * 0.5, R * 0.5, 0); spout.rotation.z = -0.9; kettle.add(spout);
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.04, R * 0.1, R * 0.5, 8), enamel); spout.position.set(R * 0.5, R * 0.5, 0); spout.rotation.z = -0.9; kettle.add(spout);
   kettle.position.set(kx, TOP - 3, kz); kettle.scale.setScalar(0.62); kettle.rotation.y = r() * 6; g.add(kettle);
   // salt and pepper on the counter
   const shaker = (col, ang, dist) => {
@@ -276,6 +280,7 @@ function bacon(g, R, r, heading) {
     for (let k = 0; k < pos.count; k++) pos.setZ(k, Math.sin(pos.getX(k) / len * Math.PI * 5) * R * 0.02);
     geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }));
+    m.userData.hdSwap = 'bacon';
     m.rotation.x = -Math.PI / 2; m.rotation.z = heading + 0.3 + i * 0.25;
     const a = heading - 1.2 - i * 0.5, d = R * (0.35 + i * 0.12);
     m.position.set(Math.sin(a) * d, 0.6, Math.cos(a) * d);

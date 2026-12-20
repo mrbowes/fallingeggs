@@ -200,10 +200,12 @@ export class Splat {
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), this.floorN);
     this.white = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshLambertMaterial({ color: 0xfff3cf, emissive: 0x2a2410 }));
     this.white.geometry.rotateX(-Math.PI / 2);
+    this.white.userData.hdSwap = 'eggWhite';
     this.white.quaternion.copy(q);
     this.white.position.copy(this.floorP).addScaledVector(this.floorN, 0.02);
     this.white.scale.setScalar(0.01);
     this.yolk = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 12), new THREE.MeshStandardMaterial({ color: 0xffb000, roughness: 0.25, emissive: 0x4a2a00 }));
+    this.yolk.userData.hdSwap = 'yolk';
     this.yolk.quaternion.copy(q);
     this.yolk.position.copy(this.floorP).addScaledVector(this.floorN, 0.06);
     this.yolk.scale.set(0.01, 0.01, 0.01);
@@ -212,6 +214,7 @@ export class Splat {
       // crispy golden-brown lace round the edge
       this.crisp = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.12, 24), new THREE.MeshLambertMaterial({ color: 0xc98b3a, side: THREE.DoubleSide }));
       this.crisp.geometry.rotateX(-Math.PI / 2);
+      this.crisp.userData.hdSwap = 'crisp';
       this.crisp.quaternion.copy(q);
       this.crisp.position.copy(this.floorP).addScaledVector(this.floorN, 0.015);
       this.crisp.scale.setScalar(0.01);
