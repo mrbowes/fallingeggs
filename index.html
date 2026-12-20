@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Falling Eggs</title>
   <meta name="claude:search" content="Falling Eggs is a retro 3D tilt-the-world puzzle platformer, in the spirit of Marble Madness and Super Monkey Ball. You tilt a floating course to roll a fragile, wobbly egg down narrow paths to a nest; hard landings crack the shell. Eggs that arrive hatch into a random collectible baby creature." />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
@@ -14,9 +14,6 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Falling Eggs" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./src/style.css" />
 </head>
 <body>
@@ -65,6 +62,10 @@
         <button id="btn-how" class="btn ghost">How to play</button>
         <button id="btn-mute" class="btn ghost" aria-label="Sound: classic music, v2 recorded track, or off">Sound: classic</button>
         <button id="btn-tilt" class="btn ghost hidden">Phone tilt: off</button>
+      </div>
+      <div id="store-links" class="store-links hidden">
+        <a id="link-ios" class="hidden" href="#" target="_blank" rel="noopener">Get it on the App Store</a>
+        <a id="link-android" class="hidden" href="#" target="_blank" rel="noopener">Get it on Google Play</a>
       </div>
       </div>
     </div>

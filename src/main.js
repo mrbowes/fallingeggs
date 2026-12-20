@@ -1,4 +1,9 @@
+import '@fontsource/press-start-2p/400.css';
+import '@fontsource/fredoka/400.css';
+import '@fontsource/fredoka/600.css';
+import '@fontsource/fredoka/700.css';
 import * as THREE from 'three';
+import { initPlatform } from './platform.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { SURFACES, surfaceMaterial, getTexture } from './materials.js';
 import { LEVELS } from './levels.js';
@@ -78,6 +83,7 @@ function skyTexture([top, bottom]) {
 
 // ---------------- Globals ----------------
 const audio = new Audio();
+initPlatform(audio);
 const input = new Input(canvas);
 const ui = (id) => document.getElementById(id);
 let physics = null;     // RAPIER.World

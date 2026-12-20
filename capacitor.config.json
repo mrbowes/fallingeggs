@@ -1,0 +1,11 @@
+{
+  "appId": "com.mrbowes.fallingeggs",
+  "appName": "Falling Eggs",
+  "webDir": "dist",
+  "backgroundColor": "#8fd0ff",
+  "ios": { "contentInset": "never", "preferredContentMode": "mobile" },
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#8fd0ff", "showSpinner": false }
+  }
+}

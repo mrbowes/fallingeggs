@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Falling Eggs</string>
+    <string name="title_activity_main">Falling Eggs</string>
+    <string name="package_name">com.mrbowes.fallingeggs</string>
+    <string name="custom_url_scheme">com.mrbowes.fallingeggs</string>
+</resources>
