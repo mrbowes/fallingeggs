@@ -85,6 +85,34 @@ function skyTexture([top, bottom]) {
   return t;
 }
 
+// Sky dome in world space: the gradient runs down to the fog colour at the horizon and stays that colour
+// below it, so fogged-out ground, counters and pans melt into the sky with no hard edge.
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(1, 32, 16),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+    uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() } },
+    vertexShader: `varying vec3 vDir;
+      void main() { vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
+    fragmentShader: `uniform vec3 top; uniform vec3 horizon; varying vec3 vDir;
+      void main() {
+        float h = normalize(vDir).y;
+        float t = smoothstep(0.02, 0.6, h);
+        gl_FragColor = vec4(mix(horizon, top, pow(t, 0.8)), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }),
+);
+skyDome.renderOrder = -1000;
+skyDome.frustumCulled = false;
+skyDome.onBeforeRender = (r, sc, cam) => skyDome.position.copy(cam.position);
+scene.add(skyDome);
+function setSky(S) {
+  skyDome.material.uniforms.top.value.set(S.sky[0]);
+  skyDome.material.uniforms.horizon.value.setHex(S.fog);
+  scene.background = new THREE.Color(S.fog);
+}
+
 // ---------------- Globals ----------------
 const audio = new Audio();
 initPlatform(audio);
@@ -163,7 +191,7 @@ function buildCourse(index) {
   levelIndex = LEVELS.indexOf(L);
   course = L.build();
   const S = SEASONS[L.season];
-  scene.background = skyTexture(S.sky);
+  setSky(S);
   scene.fog = new THREE.Fog(S.fog, 55, 230);
   hemi.color.setHex(S.hemi[0]); hemi.groundColor.setHex(S.hemi[1]); hemi.intensity = S.hemi[2];
   sun.color.setHex(S.sun[0]); sun.intensity = S.sun[1];

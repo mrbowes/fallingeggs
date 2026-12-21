@@ -197,11 +197,42 @@ function buildPan(pan, heading, anim, r, season) {
   // what the pan sits on, and the horizon around it
   ({ spring: kitchen, fall: kitchen, summer: barbecue, winter: campfire })[season](g, R, r, anim, heading, season);
   if (season === 'fall') bacon(g, R, r, heading);
+  mistRing(g, R, r, season);
   g.position.set(pan.x, pan.y, pan.z);
   return g;
 }
 
 const TOP = -2.7; // where the pan's base sits, relative to the cooking surface
+
+// A soft bank of low cloud around the pan, so the stove, counter and fire fade away gently
+// instead of ending in hard edges against the sky.
+let mistTex = null;
+function mistRing(g, R, r, season) {
+  if (!mistTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d');
+    for (let i = 0; i < 7; i++) {   // a lumpy cloud, not a perfect circle
+      const cx = 40 + Math.random() * 48, cy = 44 + Math.random() * 40, rad = 26 + Math.random() * 22;
+      const gr = x.createRadialGradient(cx, cy, 0, cx, cy, rad);
+      gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(0.6, 'rgba(255,255,255,.2)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+    }
+    mistTex = new THREE.CanvasTexture(c);
+    mistTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const tint = new THREE.Color(SEASONS[season].fog).lerp(new THREE.Color(0xffffff), 0.45);
+  const n = 46;
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.SpriteMaterial({ map: mistTex, color: tint, transparent: true, opacity: 0.65 + r() * 0.25, depthWrite: false });
+    const s = new THREE.Sprite(m);
+    const a = (i / n) * Math.PI * 2 + r() * 0.3, d = R * (1.8 + r() * 1.7);
+    // never wide enough to drift over the pan itself
+    const size = Math.min(R * (1.1 + r() * 1.3), (d - R * 1.2) / 0.8);
+    s.scale.set(size * 1.6, size, 1);
+    s.position.set(Math.cos(a) * d, TOP - 2 + r() * 7, Math.sin(a) * d);
+    g.add(s);
+  }
+}
 
 function grate(g, R, y) {
   const m = lam(0x1c1c21);
