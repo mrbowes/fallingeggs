@@ -74,7 +74,7 @@ const TIERS = [
 ];
 
 export function defaultStyle() {
-  try { const s = localStorage.getItem(STYLE_KEY); if (s === 'hd' || s === 'retro') return s; } catch { /* ignore */ }
+  try { const s = localStorage.getItem(STYLE_KEY); if (s === 'hd' || s === 'retro' || s === 'smooth') return s; } catch { /* ignore */ }
   const coarse = matchMedia('(pointer: coarse)').matches;
   if (!coarse) return 'hd';
   const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;
@@ -164,7 +164,33 @@ export class HD {
 
   render() {
     if (this.enabled && this.composer) this.composer.render();
+    else if (this.smooth && this.aa) this.aa.render();
     else this.renderer.render(this.scene, this.camera);
+  }
+
+  // "Old school (smooth)": the same flat colours, drawn at full screen resolution with anti-aliasing.
+  setSmooth(on, w, h) {
+    this.smooth = on;
+    this.renderer.domElement.classList.toggle('hd', on || this.enabled);
+    if (!this.enabled) {
+      const want = on ? THREE.PCFShadowMap : THREE.BasicShadowMap;
+      if (this.renderer.shadowMap.type !== want) {
+        this.renderer.shadowMap.type = want;
+        this.scene.traverse((o) => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; });
+      }
+      this.sun.shadow.radius = on ? 2 : 1;
+    }
+    this.aa?.dispose?.(); this.aa = null;
+    if (!on) return;
+    const pr = Math.min(window.devicePixelRatio || 1, 2);
+    this.renderer.setPixelRatio(pr);
+    this.renderer.setSize(w, h, false);
+    const rt = new THREE.WebGLRenderTarget(Math.round(w * pr), Math.round(h * pr), { samples: 4, type: THREE.HalfFloatType });
+    const c = new EffectComposer(this.renderer, rt);
+    c.setPixelRatio(pr); c.setSize(w, h);
+    c.addPass(new RenderPass(this.scene, this.camera));
+    c.addPass(new OutputPass());
+    this.aa = c;
   }
 
   // ---------- frame-rate watch ----------

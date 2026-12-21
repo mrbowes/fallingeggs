@@ -63,12 +63,15 @@ const SUN_DIR = new THREE.Vector3(0.35, 1, 0.25).normalize();
 
 // Visual style: Old school (chunky pixels) or New school (realistic, src/hd.js).
 const hd = new HD({ renderer, scene, camera, sun, hemi, onTooSlow: () => setStyle('retro', { auto: true }) });
-hd.setEnabled(defaultStyle() === 'hd');
+let styleName = defaultStyle();   // 'retro' | 'smooth' | 'hd'
+hd.setEnabled(styleName === 'hd');
 
 function resize() {
   const w = innerWidth, h = innerHeight;
   if (hd.enabled) hd.setSize(w, h);
+  else if (styleName === 'smooth') hd.setSmooth(true, w, h);
   else {
+    hd.setSmooth(false);
     const scale = Math.max(1, h / 400);  // ~400px tall internal resolution, upscaled crisp
     renderer.setPixelRatio(1);
     renderer.setSize(Math.round(w / scale), Math.round(h / scale), false);
@@ -1247,9 +1250,11 @@ ui('rand-play').onclick = () => {
 };
 ui('coop-back').onclick = () => { audio.click(); closeCoop(); };
 // ---------------- Visual style ----------------
-const styleBtn = () => (ui('btn-style').textContent = `Style: ${hd.enabled ? 'New school' : 'Old school'}`);
+const STYLE_NAMES = { retro: 'Old school', smooth: 'Old school (smooth)', hd: 'New school' };
+const styleBtn = () => (ui('btn-style').textContent = `Style: ${STYLE_NAMES[styleName]}`);
 function setStyle(style, { auto = false } = {}) {
   try { localStorage.setItem(STYLE_KEY, style); } catch { /* ignore */ }
+  styleName = style;
   hd.setEnabled(style === 'hd');
   if (!hd.enabled) scene.environment = null;
   resize();
@@ -1262,7 +1267,7 @@ function setStyle(style, { auto = false } = {}) {
   }
   if (curLevel) buildCourse(curLevel);
 }
-ui('btn-style').onclick = () => setStyle(hd.enabled ? 'retro' : 'hd');
+ui('btn-style').onclick = () => setStyle({ retro: 'smooth', smooth: 'hd', hd: 'retro' }[styleName]);
 styleBtn();
 
 const soundBtn = () => (ui('btn-mute').textContent = `Sound: ${audio.soundLabel}`);
