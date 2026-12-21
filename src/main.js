@@ -4,7 +4,7 @@ import '@fontsource/fredoka/600.css';
 import '@fontsource/fredoka/700.css';
 import * as THREE from 'three';
 import { initPlatform } from './platform.js';
-import { HD, defaultStyle, STYLE_KEY } from './hd.js';
+// New school (src/hd.js) is parked: not imported, so none of it ships. See docs/NEW_SCHOOL.md.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { SURFACES, surfaceMaterial, getTexture } from './materials.js';
 import { LEVELS } from './levels.js';
@@ -38,10 +38,10 @@ const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save
 
 // ---------------- Renderer & scene ----------------
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(1);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.BasicShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap; // soft-edged shadows
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -58,24 +58,16 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 80 });
 sun.shadow.bias = -0.0015;
+sun.shadow.radius = 2;
 scene.add(sun, sun.target);
 const SUN_DIR = new THREE.Vector3(0.35, 1, 0.25).normalize();
 
-// Visual style: Old school (chunky pixels) or New school (realistic, src/hd.js).
-const hd = new HD({ renderer, scene, camera, sun, hemi, onTooSlow: () => setStyle('retro', { auto: true }) });
-let styleName = defaultStyle();   // 'retro' | 'smooth' | 'hd'
-hd.setEnabled(styleName === 'hd');
 
 function resize() {
   const w = innerWidth, h = innerHeight;
-  if (hd.enabled) hd.setSize(w, h);
-  else if (styleName === 'smooth') hd.setSmooth(true, w, h);
-  else {
-    hd.setSmooth(false);
-    const scale = Math.max(1, h / 400);  // ~400px tall internal resolution, upscaled crisp
-    renderer.setPixelRatio(1);
-    renderer.setSize(Math.round(w / scale), Math.round(h / scale), false);
-  }
+  // full screen resolution with anti-aliasing (capped at 2x on very sharp screens)
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.fov = w / h < 0.8 ? 70 : 55; // portrait phones need a wider view
   camera.updateProjectionMatrix();
@@ -234,9 +226,6 @@ function buildCourse(index) {
   ring.visible = false;
   ring.userData.noHD = true;
   world3.add(ring);
-  const built = course;
-  hd.dressCourse(world3, L.season, () => course === built);
-  hd.resetWatch();
 }
 
 function buildFinish(f) {
@@ -310,7 +299,6 @@ function spawnEgg() {
   const sp = course.spawn;
   const shell = rollShell();
   const visual = new EggVisual(shell);
-  hd.dressEgg(visual);
   world3.add(visual.mesh);
   // lie the egg on its side, long axis across the track, so it rolls (and curves) forward
   const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), sp.heading)
@@ -484,7 +472,6 @@ function breakEgg(normal) {
   const pos = new THREE.Vector3(p.x, p.y, p.z);
   const up = normal.lengthSq() > 0 ? normal.clone().normalize() : new THREE.Vector3(0, 1, 0);
   splat = new Splat(world3, pos, up, levelGravity, egg.shell.base);
-  hd.dressSplat(splat);
   world3.remove(egg.visual.mesh);
   physics.removeRigidBody(egg.body);
   egg.body = null;
@@ -637,10 +624,9 @@ function frame(now) {
   const rawDt = (now - last) / 1000;
   const dt = Math.min(0.05, rawDt);
   last = now;
-  if (state === 'play') hd.watch(rawDt);
   input.update();
 
-  if (state === 'paused') { hd.render(); return; }
+  if (state === 'paused') { renderer.render(scene, camera); return; }
   if (state === 'coop') {
     if (coopView === '2d') { coop2d.update(dt); coop2d.render(); }
     else { coop.update(dt); renderer.render(coop.scene, coop.camera); }
@@ -804,7 +790,7 @@ function frame(now) {
     camera.position.copy(world3.localToWorld(new THREE.Vector3(...camOverride.pos)));
     camera.lookAt(world3.localToWorld(new THREE.Vector3(...camOverride.look)));
   }
-  hd.render();
+  renderer.render(scene, camera);
 }
 
 // Is there any track just below the egg? (So a bouncy egg low on the finale chute isn't "lost".)
@@ -888,7 +874,6 @@ function butterSave() {
 
 function fryEgg(pos) {
   splat = new Splat(world3, pos, new THREE.Vector3(0, 1, 0), levelGravity, egg.shell.base, { fried: true });
-  hd.dressSplat(splat);
   world3.remove(egg.visual.mesh);
   physics.removeRigidBody(egg.body);
   egg.body = null; egg.health = 0;
@@ -1249,26 +1234,6 @@ ui('rand-play').onclick = () => {
   startLevel(randomLevel(randSeed, randDiff));
 };
 ui('coop-back').onclick = () => { audio.click(); closeCoop(); };
-// ---------------- Visual style ----------------
-const STYLE_NAMES = { retro: 'Old school', smooth: 'Old school (smooth)', hd: 'New school' };
-const styleBtn = () => (ui('btn-style').textContent = `Style: ${STYLE_NAMES[styleName]}`);
-function setStyle(style, { auto = false } = {}) {
-  try { localStorage.setItem(STYLE_KEY, style); } catch { /* ignore */ }
-  styleName = style;
-  hd.setEnabled(style === 'hd');
-  if (!hd.enabled) scene.environment = null;
-  resize();
-  styleBtn();
-  if (auto) {
-    // too slow mid-run: keep playing, the course switches over properly next time it's built
-    if (course) course.dirty = true;
-    showTip('Switched to Old school style for smoother play.', 4);
-    return;
-  }
-  if (curLevel) buildCourse(curLevel);
-}
-ui('btn-style').onclick = () => setStyle({ retro: 'smooth', smooth: 'hd', hd: 'retro' }[styleName]);
-styleBtn();
 
 const soundBtn = () => (ui('btn-mute').textContent = `Sound: ${audio.soundLabel}`);
 ui('btn-mute').onclick = () => {
