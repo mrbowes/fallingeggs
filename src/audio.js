@@ -2,7 +2,9 @@ import { SONGS, songSteps } from './songs.js';
 
 // Recorded versions of the season songs (made in a DAW from the MIDI exports). A season without
 // one plays its synth tune even in "new track" mode.
-const TRACKS = { spring: 'music/theme-loop.flac' };
+// The recorded 'v2' track is parked (file in extras/music). Put it back here and set TRACK_OPTION to bring it back.
+const TRACKS = {};
+const TRACK_OPTION = false;
 
 // Tiny WebAudio synth: knocks, cracks, splats, fanfares and a chiptune loop.
 
@@ -14,17 +16,17 @@ export class Audio {
     this.musicOn = false;
     // music: 'synth' (the built-in chiptune, default) or 'track' (the recorded loop)
     this.musicMode = 'synth';
-    try { this.musicMode = localStorage.getItem('fallingeggs.music') === 'track' ? 'track' : 'synth'; } catch { /* ignore */ }
+    try { this.musicMode = TRACK_OPTION && localStorage.getItem('fallingeggs.music') === 'track' ? 'track' : 'synth'; } catch { /* ignore */ }
     // versioned so phones fetch a new recording instead of a cached old one
     this.trackBufs = {};
     this.trackLoads = {};
   }
 
   // Sound button cycles: classic music -> recorded track -> off -> classic
-  get soundLabel() { return this.muted ? 'off' : this.musicMode === 'track' ? 'v2' : 'classic'; }
+  get soundLabel() { return this.muted ? 'off' : !TRACK_OPTION ? 'on' : this.musicMode === 'track' ? 'v2' : 'classic'; }
   cycleSound() {
     if (this.muted) { this.setMuted(false); this.setMusicMode('synth'); }
-    else if (this.musicMode === 'synth') this.setMusicMode('track');
+    else if (TRACK_OPTION && this.musicMode === 'synth') this.setMusicMode('track');
     else { this.setMusicMode('synth'); this.setMuted(true); }
   }
   setMusicMode(m) {

@@ -21,7 +21,7 @@ To regenerate after editing `src/songs.js`, run `node tools/export-midi.mjs`.
 
 ## Recorded versions
 
-On the title screen, the Sound button cycles **classic** (the synth tunes, the default), **new track** (recordings) and **off**. In "new track" mode a season plays its recording if it has one, and its synth tune otherwise. Right now only Spring has a recording: `public/music/theme-loop.flac`.
+The recorded-track option ("v2") is switched off for now, and the Sound button just toggles **on** / **off** (the synth tunes). The Spring recording is parked at `extras/music/theme-loop.flac`. To bring the option back, move it to `public/music/`, list it in `TRACKS` in `src/audio.js` and set `TRACK_OPTION = true`. The button then cycles classic → v2 → off again, and in v2 mode a season plays its recording if it has one, and its synth tune otherwise.
 
 To add one for another season:
 1. Import that season's MIDI into Reaper and choose "Import tempo map", so the project picks up the tempo (and, for Winter, the 3/4 time).

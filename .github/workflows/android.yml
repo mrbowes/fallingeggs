@@ -37,7 +37,7 @@ jobs:
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
       - name: Check the game is packed inside the APK
-        run: unzip -l android/app/build/outputs/apk/debug/*.apk | grep -E "assets/public/(index.html|music/theme-loop.flac)"
+        run: unzip -l android/app/build/outputs/apk/debug/*.apk | grep -E "assets/public/index.html"
       - uses: actions/upload-artifact@v4
         with:
           name: falling-eggs-${{ env.VERSION_NAME }}-${{ github.run_number }}-debug-apk
